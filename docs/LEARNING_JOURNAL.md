@@ -164,3 +164,110 @@ phases. Add to this at the end of each phase — don't rewrite history.
       nav switch from inline links to a hamburger menu.
 - [ ] I can explain why the owner's photo and bio come from
       `config/business.js` rather than being typed directly into `Home.jsx`.
+
+---
+
+## Phase 3 — Database, backend & authentication
+
+**Concepts covered**
+- Why passwords are never stored as-is: hashing with `bcryptjs` (salt rounds —
+  a dial between "safe" and "fast") and comparing via a one-way function,
+  never `===`.
+- JWTs (JSON Web Tokens): what's inside one (header, payload, signature), why
+  they're "stateless" (the server re-verifies the signature each request
+  instead of checking a session store), and the tradeoff that follows — a
+  stateless token can't be instantly revoked server-side without extra work.
+- Layered auth code: controller (HTTP in/out) → service (business rules) →
+  model (data) — and why controllers never touch Mongoose directly.
+- Role-based access control (RBAC) as composable middleware:
+  `requireAuth` then `requireRole("admin")`, so routes declare their own
+  access rules in one line.
+- Generic error messages as a security practice: "Invalid email or password"
+  regardless of which part was actually wrong, so the error itself can't be
+  used to find out which emails are registered.
+- Mongoose's default behavior of *buffering* queries when there's no DB
+  connection yet (so a request just hangs) instead of failing immediately —
+  and why a small `requireDb` middleware checking `readyState` is needed to
+  fail fast with a proper error instead.
+- The limits of this remote coding session: it runs in a container whose
+  network is restricted to an allowlist that doesn't include MongoDB Atlas,
+  and MongoDB's own wire protocol isn't something an HTTPS-only proxy can
+  tunnel anyway — so "code is correct and unit-tested" and "verified against
+  a real database" are two different claims, and only the first could be made
+  honestly from inside this session.
+
+**Technologies touched**
+- `bcryptjs` (password hashing), `jsonwebtoken` (JWT sign/verify)
+- Node's built-in `node:test` + `node:assert/strict` test runner (no extra
+  test framework dependency needed for this scope)
+- Mongoose schemas, unique indexes, connection `readyState`
+
+**Files created**
+- `backend/src/models/User.js`
+- `backend/src/utils/password.js`, `jwt.js`, `validators.js` (+ matching
+  `*.test.js` files for each)
+- `backend/src/services/authService.js`
+- `backend/src/controllers/authController.js`, `backend/src/routes/authRoutes.js`
+- `backend/src/middleware/authMiddleware.js`, `backend/src/middleware/requireDb.js`
+- `docs/ATLAS_SETUP.md` (how to create a free Atlas cluster and test this
+  phase's auth flow on your own machine)
+
+**APIs implemented**
+- `POST /api/auth/register` → `{ user, token }` or a validation/duplicate error
+- `POST /api/auth/login` → `{ user, token }` or a generic invalid-credentials error
+- `GET /api/auth/me` (requires `Authorization: Bearer <token>`) → `{ user }`
+
+**Errors resolved**
+- First version of `/api/auth/register` hung indefinitely with no database
+  connected, because Mongoose buffers queries by default instead of failing
+  fast. Caught by actually sending a request against a DB-less server (not
+  just reading the code), fixed by adding `requireDb` middleware, re-verified
+  the same request now returns a `503` in ~20ms instead of hanging.
+
+**Tests completed**
+- 11 automated unit tests (`node --test src/utils/*.test.js`), all passing:
+  password hashing/verification (3), JWT sign/verify/tamper/missing-secret (3),
+  validators (5)
+- Manual: server starts and `/api/health` stays reachable with no `MONGODB_URI`
+  set; `/api/auth/register` returns a fast `503` in that same state
+- **Not yet done** (needs your machine, with real Atlas access — see
+  `docs/ATLAS_SETUP.md`): an actual register → login → `/me` round trip
+  against a live database, duplicate-registration rejection, wrong-password
+  rejection
+
+**Pending learning topics (for later phases)**
+- OAuth 2.0 / OpenID Connect token verification, secure OTP generation/
+  storage/rate-limiting (Phase 4)
+- Admin dashboard UI consuming `requireRole("admin")` (Phase 9)
+- Automated integration testing against a real or in-memory database
+  (Phase 12 — this phase deferred it; see the network-limits note above)
+
+### Practical task (try this yourself)
+
+1. Follow `docs/ATLAS_SETUP.md` end to end: create the free cluster, fill in
+   `backend/.env`, and run the four `curl` commands (register, login, me,
+   duplicate-register).
+2. In MongoDB Atlas's "Browse Collections" view, find the user document you
+   just created and look at `passwordHash` — confirm it's a long unreadable
+   string, not your actual password.
+3. Try registering with a password under 8 characters and read the error
+   response — find the exact line of code that produced that message.
+
+### Interview / viva questions
+
+1. Why is a JWT called "stateless," and what's the practical downside of that
+   compared to a server-side session?
+2. Why does `loginUser()` return the exact same error message whether the
+   email doesn't exist or the password is wrong?
+3. What would have happened on `/api/auth/register` if `requireDb` didn't
+   exist and the database connection dropped mid-session?
+
+### Completion checklist
+
+- [ ] I created a free MongoDB Atlas cluster and connected the backend to it.
+- [ ] I registered a user via `curl` and confirmed the response contains a
+      token but never a password.
+- [ ] I can explain, in my own words, the difference between `authController`,
+      `authService`, and the `User` model, and why each exists separately.
+- [ ] I manually promoted a user to `"admin"` in Atlas and understand why
+      that's a stopgap until Phase 9's admin dashboard exists.

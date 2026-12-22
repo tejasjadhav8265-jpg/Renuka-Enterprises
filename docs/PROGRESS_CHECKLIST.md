@@ -30,7 +30,20 @@
 - [x] Production build (`npm run build`) passes with no errors
 
 ## Phase 3 — Database, backend & authentication
-- [ ] Not started
+- [x] `User` Mongoose model (hashed password, role, verification flags)
+- [x] `backend/src/utils/password.js` (bcryptjs hash/verify) — unit tested
+- [x] `backend/src/utils/jwt.js` (sign/verify) — unit tested
+- [x] `backend/src/utils/validators.js` (registration input validation) — unit tested
+- [x] `authService.js` (register/login/getUserById, generic error messages)
+- [x] `authController.js` + `authRoutes.js` (`POST /register`, `POST /login`, `GET /me`)
+- [x] `authMiddleware.js` (`requireAuth`, `requireRole`) for future RBAC
+- [x] `requireDb` middleware — fails fast (503) instead of hanging when DB is down
+- [x] `connectDB()` wired into server startup (non-fatal if it fails)
+- [x] 11 automated unit tests, all passing (`node --test`), covering every
+      piece of logic that doesn't need a live database
+- [ ] Live Atlas connection + full register/login/me flow tested — **pending
+      on your machine**, see `docs/ATLAS_SETUP.md` (this cloud session's
+      network can't reach MongoDB Atlas)
 
 ## Phase 4 — Google Sign-In, email OTP & mobile OTP
 - [ ] Not started

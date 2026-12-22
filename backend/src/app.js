@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import healthRoutes from "./routes/healthRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
 
 export function createApp() {
   const app = express();
@@ -9,6 +10,7 @@ export function createApp() {
   app.use(express.json());
 
   app.use("/api/health", healthRoutes);
+  app.use("/api/auth", authRoutes);
 
   return app;
 }

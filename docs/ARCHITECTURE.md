@@ -33,7 +33,7 @@ both dev servers in one terminal, each with its own colored log prefix.
 
 ```
 config/       → how the app connects to the outside world (database, future 3rd-party keys)
-models/       → Mongoose schemas — the shape of data in MongoDB (empty until Phase 3)
+models/       → Mongoose schemas — the shape of data in MongoDB (User added in Phase 3)
 routes/       → URL → controller mapping (e.g. "GET /api/health" → healthController)
 controllers/  → request handling logic — reads the request, calls services, sends a response
 middleware/   → code that runs *before* a controller (auth checks, rate limiting, etc.)
@@ -73,9 +73,40 @@ MongoDB (a document database) fits this project well because products have varyi
 specs per category (an inverter has VA/wattage, a battery has Ah/voltage) — a flexible
 document shape avoids a rigid SQL table-per-category design. **Atlas** is MongoDB's
 managed cloud service: no server to patch or back up yourself, a generous free tier to
-start, and built-in backups once you're on a paid tier. `backend/src/config/db.js`
-contains a `connectDB()` function, but nothing calls it yet — there's no database
-connection string to use until Phase 3, when real models are built.
+start, and built-in backups once you're on a paid tier. `backend/src/index.js` now calls
+`connectDB()` at startup — see `docs/ATLAS_SETUP.md` for getting a real connection string.
+If the database isn't connected, the server still starts (so `/api/health` stays up),
+but anything under `/api/auth/*` returns a fast `503` instead of hanging — see
+`backend/src/middleware/requireDb.js`.
+
+## 6a. Authentication (Phase 3 — backend only)
+
+This phase builds the *API*, not the login screen — the actual login/register
+*pages* arrive in Phase 4 together with Google Sign-In and OTP, so all three
+auth methods can share one UI.
+
+- **Password storage**: `backend/src/models/User.js` stores only `passwordHash`
+  (via `bcryptjs`, 12 salt rounds — see `backend/src/utils/password.js`). The
+  plain-text password is never stored, logged, or returned in any response.
+- **Login tokens**: `backend/src/utils/jwt.js` issues a signed JWT (JSON Web
+  Token) containing just the user's id and role — nothing sensitive. It's
+  **stateless**: the server verifies the signature and expiry on each request
+  instead of looking up a session in a database, which is why a JWT can't be
+  "logged out" server-side without extra bookkeeping (a tradeoff worth knowing,
+  revisited if Phase 4 needs it).
+- **Layering**: `authController.js` (handles HTTP request/response) →
+  `authService.js` (business rules: validation, duplicate checks, password
+  hashing, generic error messages) → `User` model (data). Controllers never
+  touch Mongoose directly — this keeps business logic testable independent of
+  Express.
+- **RBAC**: `backend/src/middleware/authMiddleware.js` exports `requireAuth`
+  (any logged-in user) and `requireRole(...roles)` (specific roles only) —
+  used together, e.g. `requireAuth, requireRole("admin")`, to protect routes
+  Phase 9's admin dashboard will add.
+- **Generic error messages**: login failures always say "Invalid email or
+  password," whether the email doesn't exist or the password is wrong — this
+  stops an attacker from using the error message to discover which emails are
+  registered.
 
 ## 6. Environment variables (`.env.example`)
 
