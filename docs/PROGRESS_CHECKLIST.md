@@ -12,8 +12,9 @@
 - [x] `.env.example` for both frontend and backend
 - [x] Owner's photo staged at `frontend/public/images/owner-shivaji-jadhav.webp`
       (not yet rendered in UI — see Phase 2)
-- [ ] Both dev servers verified running locally by the owner
-- [ ] Phase 1 commit pushed to `main`
+- [x] Both dev servers verified running (backend `/api/health`, frontend dev
+      server + production build)
+- [x] Phase 1 commit pushed to `main`
 
 ## Phase 2 — Logo, branding & responsive frontend
 - [ ] Not started
