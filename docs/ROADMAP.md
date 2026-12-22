@@ -1,0 +1,31 @@
+# Development Roadmap — 13 Phases
+
+Each phase is built, explained, and tested before the next begins. Nothing here is
+built out of order.
+
+| # | Phase | Scope |
+|---|---|---|
+| 1 | Planning, architecture & environment setup | ✅ **Done.** Repo structure, docs, runnable skeleton (this phase). |
+| 2 | Logo, branding & responsive frontend | Original logo, color system, owner photo wired into an About section, responsive layout shell. |
+| 3 | Database, backend & authentication | Mongoose models, password hashing, session/JWT handling, role-based access. |
+| 4 | Google Sign-In, email OTP & mobile OTP | OAuth token verification, secure OTP generation/storage/rate-limiting. |
+| 5 | Product research & verified catalogue | Researched, source-verified product data; admin approval workflow; price history. |
+| 6 | Browsing, comparison, wishlist & cart | Catalogue UI, filters, product comparison, wishlist, cart state. |
+| 7 | Address management & delivery pricing | Google Maps Routes API driving-distance delivery fee calculation, Nashik service-area validation. |
+| 8 | Checkout, payment-time OTP, UPI/COD | Order flow, fresh OTP re-verification, Razorpay/Cashfree integration, COD confirmation. |
+| 9 | Admin dashboard | Products, pricing, inventory, orders, customers, business settings, audit logs. |
+| 10 | Delivery-person dashboard & installation | Assigned orders, status updates, COD collection confirmation, installation scheduling. |
+| 11 | Notifications & future integration architecture | Event-driven notification service (email/SMS now; WhatsApp/AI-ready later), no vendor lock-in. |
+| 12 | Security, testing & performance | OWASP hardening, automated test suite, load/performance checks. |
+| 13 | Deployment preparation & launch | Production environments, domain, monitoring, backup/recovery docs, launch checklist. |
+
+## Guiding rules carried through every phase
+
+- Never fabricate product prices, specs or availability — verify from real sources or
+  mark "pending review."
+- Never trust frontend-submitted prices, quantities, or delivery charges — the backend
+  always recalculates.
+- All business-identity details (email, GST, address, pricing, charges) stay
+  **admin-editable**, never hardcoded.
+- No feature ships to "production" status without an explanation of what it does, why,
+  and how to test it — this is a learning project as much as a commercial one.
