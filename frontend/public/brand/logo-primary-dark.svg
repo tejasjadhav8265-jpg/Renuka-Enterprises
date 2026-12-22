@@ -1,0 +1,9 @@
+<svg width="430" height="100" viewBox="0 0 430 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Renuka Enterprises logo">
+  <g transform="translate(8,6) scale(1.375)">
+    <path d="M32 4 L54 12 L54 30 C54 46 44 56 32 60 C20 56 10 46 10 30 L10 12 Z" fill="#FFFFFF"/>
+    <path d="M34 13 L21 35 L29.5 35 L25 51 L43 27 L33.5 27 Z" fill="#22A06B"/>
+  </g>
+  <text x="112" y="42" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="#FFFFFF">RENUKA</text>
+  <text x="112" y="65" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" letter-spacing="2" fill="#FFFFFF">ENTERPRISES</text>
+  <text x="112" y="84" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="600" letter-spacing="1.5" fill="#4FD39A">INVERTERS • BATTERIES • SOLAR</text>
+</svg>

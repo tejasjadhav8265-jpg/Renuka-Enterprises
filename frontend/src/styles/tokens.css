@@ -1,0 +1,49 @@
+/**
+ * Design tokens — the single source of truth for brand colors, spacing and
+ * type scale. Components should reference these CSS custom properties rather
+ * than hardcoding hex values, so a future rebrand only touches this file.
+ */
+:root {
+  /* Brand colors */
+  --color-navy: #0f2a4d;
+  --color-navy-dark: #081b30;
+  --color-green: #22a06b;
+  --color-green-light: #4fd39a;
+  --color-white: #ffffff;
+
+  /* Neutrals */
+  --color-bg: #ffffff;
+  --color-bg-muted: #f4f6f8;
+  --color-text: #1a2733;
+  --color-text-muted: #5a6b7a;
+  --color-border: #e1e6ea;
+
+  /* Spacing scale (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+  --space-7: 64px;
+  --space-8: 96px;
+
+  /* Type scale */
+  --font-family-base: "Segoe UI", Roboto, Arial, Helvetica, sans-serif;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --font-size-2xl: 2.25rem;
+  --font-size-3xl: 3rem;
+
+  /* Layout */
+  --max-width: 1200px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+
+  /* Responsive breakpoints (referenced in comments — CSS can't read these in
+     media queries, but documenting them here keeps one source of truth) */
+  /* --bp-sm: 640px; --bp-md: 1024px; */
+}

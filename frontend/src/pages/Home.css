@@ -1,0 +1,120 @@
+.hero {
+  background: linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-dark) 100%);
+  color: var(--color-white);
+}
+
+.hero__inner {
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-8);
+}
+
+.hero__text h1 {
+  font-size: var(--font-size-2xl);
+  max-width: 20ch;
+  margin: 0 0 var(--space-3);
+}
+
+.hero__text p {
+  color: #cdd6df;
+  max-width: 50ch;
+}
+
+.hero__cta {
+  display: inline-block;
+  background: var(--color-green);
+  color: var(--color-white);
+  text-decoration: none;
+  font-weight: 700;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  margin-top: var(--space-3);
+}
+
+.hero__cta:hover {
+  background: var(--color-green-light);
+}
+
+.hero__status {
+  margin-top: var(--space-4);
+  font-size: var(--font-size-sm);
+  color: #9fb0bf;
+}
+
+.brands {
+  background: var(--color-bg-muted);
+  padding: var(--space-5) 0;
+}
+
+.brands__label {
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 0 0 var(--space-3);
+}
+
+.brands__list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.about {
+  padding: var(--space-8) 0;
+}
+
+.about__inner {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+  align-items: center;
+}
+
+.about__photo {
+  width: 100%;
+  max-width: 280px;
+  border-radius: var(--radius-lg);
+  margin: 0 auto;
+  object-fit: cover;
+  aspect-ratio: 1 / 1;
+}
+
+.about h2 {
+  margin: 0 0 var(--space-1);
+  color: var(--color-navy);
+}
+
+.about__title {
+  color: var(--color-green);
+  font-weight: 600;
+  margin: 0 0 var(--space-3);
+}
+
+.notice {
+  background: var(--color-bg-muted);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  padding: var(--space-3) 0;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .hero__text h1 {
+    font-size: var(--font-size-3xl);
+  }
+
+  .about__inner {
+    grid-template-columns: 280px 1fr;
+  }
+
+  .about__photo {
+    margin: 0;
+  }
+}

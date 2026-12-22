@@ -79,3 +79,88 @@ phases. Add to this at the end of each phase — don't rewrite history.
 - [ ] I hit `/api/health` and understood what response it gave and why.
 - [ ] I know where the owner's photo currently lives and why it isn't shown on the
       site yet.
+
+---
+
+## Phase 2 — Logo, branding & responsive frontend
+
+**Concepts covered**
+- Hand-authoring an SVG logo with `<path>` shapes instead of using a raster
+  image — why this keeps the mark crisp at any size and editable as plain text.
+- Design tokens: putting every color/spacing/font value in one CSS file
+  (`tokens.css`) as custom properties (`--color-navy`, etc.) so the rest of the
+  app references names, never hardcoded hex values.
+- Mobile-first responsive CSS: base styles target small screens; a
+  `@media (min-width: 768px)` block layers on desktop-only changes (inline nav,
+  two-column About section) rather than the other way around.
+- The classic "hamburger menu" pattern: the nav links always exist in the DOM;
+  a CSS class toggled by a small bit of React state (`useState`) decides
+  whether they're visible inline (desktop) or as a dropdown (mobile).
+- Centralizing business identity (`config/business.js`) so components read
+  from one object instead of repeating the address/phone/bio in multiple
+  files — a deliberate stepping-stone toward the Phase 9 admin settings page.
+- Visual QA with a headless browser (Playwright): screenshotting the real
+  rendered page at both desktop and mobile viewport widths, and simulating a
+  click on the hamburger button, instead of trusting the code by eye.
+
+**Technologies touched**
+- Hand-written SVG, CSS custom properties, CSS Grid/Flexbox, `prefers`-style
+  responsive media queries
+- React `useState` for simple UI state (menu open/closed)
+- Playwright (headless Chromium) for screenshot-based verification
+
+**Files created**
+- `frontend/public/brand/`: `logo-primary(.svg/.png)`, `logo-primary-dark`,
+  `logo-icon`, `logo-icon-dark`, `favicon.svg`, `favicon.ico`, favicon PNGs
+- `frontend/src/styles/tokens.css`, `frontend/src/styles/global.css`
+- `frontend/src/config/business.js`
+- `frontend/src/components/`: `Header.jsx`/`.css`, `Footer.jsx`/`.css`, `Layout.jsx`
+- `frontend/src/pages/Home.jsx`/`.css` (rewritten: hero, brands strip, About
+  section with the owner's photo, Phase-2 notice)
+- `docs/BRAND.md`
+
+**Errors resolved**
+- First version of the mobile nav appeared *beside* the hamburger button
+  instead of dropping below it — caused by `.site-header__inner` being a
+  non-wrapping flex row. Fixed by adding `flex-wrap: wrap` to the header row
+  and `flex-basis: 100%` to the nav, so it wraps onto its own full-width line
+  when open. Caught by screenshotting the open menu state, not by reading the
+  CSS.
+
+**Tests completed**
+- `npm run build` (production build) with no errors, twice (before and after
+  the mobile-nav CSS fix)
+- Manual + Playwright-screenshot verification at 1280px (desktop) and 390px
+  (mobile) widths, including clicking the hamburger open
+
+**Pending learning topics (unchanged, for later phases)**
+- Password hashing & JWTs, OAuth/OIDC, OTP security, Mongoose schema design,
+  Maps Routes API, payment gateway + webhooks, RBAC, automated testing —
+  see Phase 1's list; none of these were touched in Phase 2.
+
+### Practical task (try this yourself)
+
+1. Open `frontend/src/styles/tokens.css` and change `--color-green` to a
+   different hex value, save, and look at the running dev server — notice
+   every green accent (CTA button, footer headings, tagline) updates at once.
+2. Open the site at a narrow browser width (or your phone) and tap the
+   hamburger icon — confirm the menu drops down and each link closes it.
+3. Open `frontend/src/config/business.js` and change one of the phone
+   numbers — confirm it updates in the footer without touching `Footer.jsx`.
+
+### Interview / viva questions
+
+1. Why define colors as CSS custom properties (`--color-navy`) instead of
+   writing `#0F2A4D` directly in each component's stylesheet?
+2. What does "mobile-first" mean in `@media (min-width: 768px)`, and what
+   would change if it were `max-width` instead?
+3. The mobile nav bug: why did `flex-wrap: wrap` on the parent fix where the
+   child landed, instead of changing something on the nav element itself?
+
+### Completion checklist
+
+- [ ] I can point to the one file that controls the site's brand colors.
+- [ ] I resized my browser (or used dev tools' device toolbar) and watched the
+      nav switch from inline links to a hamburger menu.
+- [ ] I can explain why the owner's photo and bio come from
+      `config/business.js` rather than being typed directly into `Home.jsx`.

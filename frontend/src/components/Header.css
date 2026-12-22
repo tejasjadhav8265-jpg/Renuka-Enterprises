@@ -1,0 +1,80 @@
+.site-header {
+  background: var(--color-white);
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.site-header__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.site-header__brand {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Hamburger button: hidden on desktop, shown on small screens */
+.site-header__toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: none;
+  border: none;
+  padding: var(--space-2);
+  cursor: pointer;
+}
+
+.site-header__toggle-bar {
+  width: 24px;
+  height: 2px;
+  background: var(--color-navy);
+  border-radius: 2px;
+}
+
+.site-header__nav {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-3);
+  flex-basis: 100%;
+  width: 100%;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
+  margin-top: var(--space-2);
+}
+
+.site-header__nav--open {
+  display: flex;
+}
+
+.site-header__nav a {
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--color-navy);
+  padding: var(--space-2) 0;
+}
+
+.site-header__nav a:hover {
+  color: var(--color-green);
+}
+
+/* Desktop / tablet: inline nav, no hamburger */
+@media (min-width: 768px) {
+  .site-header__toggle {
+    display: none;
+  }
+
+  .site-header__nav {
+    display: flex !important;
+    flex-direction: row;
+    width: auto;
+    padding: 0;
+    gap: var(--space-5);
+  }
+}

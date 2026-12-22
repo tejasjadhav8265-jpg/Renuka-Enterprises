@@ -17,7 +17,17 @@
 - [x] Phase 1 commit pushed to `main`
 
 ## Phase 2 — Logo, branding & responsive frontend
-- [ ] Not started
+- [x] Original logo designed (shield + bolt mark): primary lockup, icon-only,
+      favicon, SVG + PNG, light + dark variants — see `docs/BRAND.md`
+- [x] Design tokens (`frontend/src/styles/tokens.css`): colors, spacing, type scale
+- [x] Responsive `Header` (desktop inline nav / mobile hamburger) and `Footer`
+- [x] `Layout` wrapper applied in `App.jsx`
+- [x] Homepage rebuilt: hero, trusted-brands strip, About section with owner
+      photo + bio, Phase-2 placeholder notice
+- [x] Favicon wired into `index.html` (svg + ico + apple-touch-icon)
+- [x] Verified in a real browser at desktop (1280px) and mobile (390px)
+      viewports, including the mobile menu open/close interaction
+- [x] Production build (`npm run build`) passes with no errors
 
 ## Phase 3 — Database, backend & authentication
 - [ ] Not started

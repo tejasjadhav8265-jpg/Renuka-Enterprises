@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
+import { business } from "../config/business.js";
+import "./Home.css";
 
-/**
- * Placeholder homepage for Phase 1. No real design yet (that's Phase 2) — this
- * just proves the frontend is running and can talk to the backend.
- */
 export default function Home() {
   const [apiStatus, setApiStatus] = useState("checking...");
 
@@ -16,16 +14,56 @@ export default function Home() {
   }, []);
 
   return (
-    <main style={{ fontFamily: "sans-serif", maxWidth: 640, margin: "4rem auto", padding: "0 1rem" }}>
-      <h1>Renuka Enterprises</h1>
-      <p>Home inverters, batteries, solar inverters &amp; solar batteries — Nashik, Maharashtra.</p>
-      <p style={{ color: "#666" }}>
-        This is a Phase 1 placeholder page. Design, branding and the real catalogue
-        arrive in later phases.
-      </p>
-      <p>
-        Backend status: <strong>{apiStatus}</strong>
-      </p>
-    </main>
+    <>
+      <section className="hero">
+        <div className="container hero__inner">
+          <div className="hero__text">
+            <h1>Reliable power for your home, since {business.established}.</h1>
+            <p>{business.tagline} — serving {business.serviceArea}.</p>
+            <a className="hero__cta" href="#about">
+              Learn more
+            </a>
+            <p className="hero__status">
+              Backend status: <strong>{apiStatus}</strong>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="brands">
+        <div className="container">
+          <p className="brands__label">Trusted brands we carry</p>
+          <ul className="brands__list">
+            {business.brandsCarried.map((brand) => (
+              <li key={brand}>{brand}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="about" id="about">
+        <div className="container about__inner">
+          <img
+            className="about__photo"
+            src={business.owner.photo}
+            alt={`${business.owner.name}, ${business.owner.title} of ${business.name}`}
+          />
+          <div>
+            <h2>{business.owner.name}</h2>
+            <p className="about__title">{business.owner.title}</p>
+            <p>{business.owner.bio}</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="notice">
+        <div className="container">
+          <p>
+            This is a Phase 2 placeholder page — branding and layout only.
+            Product browsing, cart and checkout arrive in later phases.
+          </p>
+        </div>
+      </section>
+    </>
   );
 }
