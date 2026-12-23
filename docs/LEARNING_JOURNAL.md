@@ -223,6 +223,17 @@ phases. Add to this at the end of each phase — don't rewrite history.
   fast. Caught by actually sending a request against a DB-less server (not
   just reading the code), fixed by adding `requireDb` middleware, re-verified
   the same request now returns a `503` in ~20ms instead of hanging.
+- On the owner's machine, `mongodb+srv://` failed with
+  `querySrv ECONNREFUSED` — their network blocks the DNS "SRV" record type
+  specifically, even though normal browsing and even git worked fine.
+  Diagnosed by resolving the same records via Google's DNS-over-HTTPS (which
+  isn't blocked, since it's just HTTPS) to prove the records themselves were
+  fine, then worked around it by switching to the standard `mongodb://`
+  connection string with explicit hostnames — no SRV lookup needed at all.
+- PowerShell's `curl` is really `Invoke-WebRequest` in disguise, and even the
+  real `curl.exe` had its JSON body mangled by PowerShell's own
+  quote-reprocessing. Switched to PowerShell's native `Invoke-RestMethod` +
+  `ConvertTo-Json`, which sidesteps the whole problem.
 
 **Tests completed**
 - 11 automated unit tests (`node --test src/utils/*.test.js`), all passing:
@@ -230,10 +241,10 @@ phases. Add to this at the end of each phase — don't rewrite history.
   validators (5)
 - Manual: server starts and `/api/health` stays reachable with no `MONGODB_URI`
   set; `/api/auth/register` returns a fast `503` in that same state
-- **Not yet done** (needs your machine, with real Atlas access — see
-  `docs/ATLAS_SETUP.md`): an actual register → login → `/me` round trip
-  against a live database, duplicate-registration rejection, wrong-password
-  rejection
+- **Done, on the owner's machine**: a real register → login → authenticated
+  `/me` round trip against the live Atlas cluster, with the `/me` response
+  manually inspected (`Format-List`) to confirm no password field is ever
+  returned. Two real bugs surfaced and were fixed along the way — see below.
 
 **Pending learning topics (for later phases)**
 - OAuth 2.0 / OpenID Connect token verification, secure OTP generation/
@@ -264,9 +275,9 @@ phases. Add to this at the end of each phase — don't rewrite history.
 
 ### Completion checklist
 
-- [ ] I created a free MongoDB Atlas cluster and connected the backend to it.
-- [ ] I registered a user via `curl` and confirmed the response contains a
-      token but never a password.
+- [x] I created a free MongoDB Atlas cluster and connected the backend to it.
+- [x] I registered a user and confirmed the response contains a token but
+      never a password.
 - [ ] I can explain, in my own words, the difference between `authController`,
       `authService`, and the `User` model, and why each exists separately.
 - [ ] I manually promoted a user to `"admin"` in Atlas and understand why

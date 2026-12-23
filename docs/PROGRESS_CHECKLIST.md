@@ -41,9 +41,14 @@
 - [x] `connectDB()` wired into server startup (non-fatal if it fails)
 - [x] 11 automated unit tests, all passing (`node --test`), covering every
       piece of logic that doesn't need a live database
-- [ ] Live Atlas connection + full register/login/me flow tested — **pending
-      on your machine**, see `docs/ATLAS_SETUP.md` (this cloud session's
-      network can't reach MongoDB Atlas)
+- [x] Live Atlas connection + full register/login/me flow tested **on your
+      machine** (this cloud session's network can't reach Atlas, so this had
+      to be verified locally): registered a real user, logged in, fetched
+      `/me` with the returned token, and confirmed the response never
+      contains a password field. Along the way, your network turned out to
+      block `mongodb+srv://`'s DNS lookup — fixed by switching to the
+      standard `mongodb://` connection string with explicit hostnames (see
+      `docs/ATLAS_SETUP.md` for the diagnosis if it comes up again).
 
 ## Phase 4 — Google Sign-In, email OTP & mobile OTP
 - [ ] Not started

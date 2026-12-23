@@ -1,5 +1,12 @@
 # MongoDB Atlas Setup & Testing Phase 3 Locally
 
+> **Status: done.** This was completed and verified on the owner's machine —
+> register, login, and an authenticated `/me` request all confirmed working
+> against a real Atlas cluster, with the response double-checked to contain
+> no password field. Two real-world snags came up along the way (see
+> **Troubleshooting** at the bottom) — kept here since they're common enough
+> to hit again on a fresh machine or a teammate's setup.
+
 ## Why this step is on you, not me
 
 This project's cloud development session runs in a sandboxed container whose
@@ -116,3 +123,46 @@ There's no admin dashboard yet (that's Phase 9), so for now:
 
 Tell me once you've run through this and it works (or if something errors) —
 if something doesn't work, paste the exact error and I'll help debug it.
+
+## Troubleshooting (both of these actually happened)
+
+### `querySrv ECONNREFUSED _mongodb._tcp.cluster0....mongodb.net`
+
+Some home routers/ISPs (common in India) block the specific "SRV" type of DNS
+query that `mongodb+srv://` needs, even though normal browsing works fine.
+Changing the OS's configured DNS server (e.g. to `8.8.8.8`) does **not**
+always fix this, because some routers intercept all DNS traffic regardless
+of which server you configure.
+
+**Fix**: switch to the standard, non-SRV connection string, which only needs
+ordinary DNS lookups:
+
+1. Look up the real server addresses via Google's DNS-over-HTTPS (bypasses
+   the block, since it's just a normal HTTPS request):
+   ```
+   https://dns.google/resolve?name=_mongodb._tcp.YOUR-CLUSTER.mongodb.net&type=SRV
+   https://dns.google/resolve?name=YOUR-CLUSTER.mongodb.net&type=TXT
+   ```
+2. Build a `mongodb://` URI by hand from the SRV answer's three hostnames and
+   the TXT record's `replicaSet` value:
+   ```
+   MONGODB_URI=mongodb://<username>:<password>@HOST1:27017,HOST2:27017,HOST3:27017/renuka?ssl=true&replicaSet=REPLICA_SET_NAME&authSource=admin&retryWrites=true&w=majority
+   ```
+
+### PowerShell + `curl` mangles the JSON body, or errors about `-Headers`
+
+Three separate PowerShell gotchas stacked up here:
+
+1. Plain `curl` in PowerShell is actually an alias for `Invoke-WebRequest`,
+   which takes different arguments than real curl — use **`curl.exe`**
+   (the real program) instead of bare `curl`.
+2. Even with `curl.exe`, PowerShell reprocesses `\"`-escaped quotes (and
+   sometimes plain quotes) before handing text to any native program, which
+   can corrupt a JSON `-d` payload in ways that are hard to predict.
+3. **Most reliable fix**: skip curl entirely and use PowerShell's own
+   `Invoke-RestMethod`, building the body with `@{ key = value } |
+   ConvertTo-Json` — no manual quote-escaping needed at all:
+   ```powershell
+   $body = @{ name = "..."; email = "..."; mobile = "..."; password = "..." } | ConvertTo-Json
+   Invoke-RestMethod -Uri "http://localhost:5000/api/auth/register" -Method Post -ContentType "application/json" -Body $body
+   ```
