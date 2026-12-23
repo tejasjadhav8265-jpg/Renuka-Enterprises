@@ -280,5 +280,5 @@ phases. Add to this at the end of each phase — don't rewrite history.
       never a password.
 - [ ] I can explain, in my own words, the difference between `authController`,
       `authService`, and the `User` model, and why each exists separately.
-- [ ] I manually promoted a user to `"admin"` in Atlas and understand why
+- [x] I manually promoted a user to `"admin"` in Atlas and understand why
       that's a stopgap until Phase 9's admin dashboard exists.
