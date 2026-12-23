@@ -1,7 +1,7 @@
 import { User } from "../models/User.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
 import { signToken } from "../utils/jwt.js";
-import { validateRegistration } from "../utils/validators.js";
+import { validateRegistration, isValidMobile } from "../utils/validators.js";
 
 export class AuthError extends Error {
   constructor(message, statusCode = 400) {
@@ -12,16 +12,30 @@ export class AuthError extends Error {
 }
 
 /** Strips passwordHash (and other internals) before a user ever leaves this layer. */
-function toPublicUser(user) {
+export function toPublicUser(user) {
   return {
     id: user._id.toString(),
     name: user.name,
     email: user.email,
-    mobile: user.mobile,
+    mobile: user.mobile ?? null,
     role: user.role,
     emailVerified: user.emailVerified,
     mobileVerified: user.mobileVerified,
+    active: user.active,
+    hasPassword: Boolean(user.passwordHash),
+    googleLinked: Boolean(user.googleId),
   };
+}
+
+/**
+ * An account is `active` once every verification its sign-up path requires
+ * is done: email + mobile, always. Called after any OTP verification or
+ * Google-account linking that could change emailVerified/mobileVerified —
+ * does NOT save the document, so the caller controls when it's persisted.
+ */
+export function recomputeActive(user) {
+  user.active = Boolean(user.emailVerified && user.mobileVerified);
+  return user.active;
 }
 
 export async function registerUser({ name, email, mobile, password }) {
@@ -60,7 +74,9 @@ export async function loginUser({ email, password }) {
   }
 
   const user = await User.findOne({ email: email.trim().toLowerCase() });
-  if (!user) {
+  if (!user || !user.passwordHash) {
+    // No account, or a Google-only account with no password set — same
+    // generic error either way, so an attacker learns nothing either way.
     throw new AuthError("Invalid email or password.", 401);
   }
 
@@ -77,5 +93,52 @@ export async function getUserById(id) {
   if (!user) {
     throw new AuthError("User not found.", 404);
   }
+  return toPublicUser(user);
+}
+
+/**
+ * Marks one channel (email or mobile) as verified on a user, recomputes
+ * `active`, and saves — called by otpController after otpService confirms
+ * the submitted code was correct. Returns the updated public user.
+ */
+export async function markChannelVerified(id, channel) {
+  const user = await User.findById(id);
+  if (!user) {
+    throw new AuthError("User not found.", 404);
+  }
+  if (channel === "email") {
+    user.emailVerified = true;
+  } else {
+    user.mobileVerified = true;
+  }
+  recomputeActive(user);
+  await user.save();
+  return toPublicUser(user);
+}
+
+/**
+ * Lets a user add/update their own mobile number before it's verified —
+ * used by Google Sign-In accounts, which start with no mobile at all.
+ * Refuses once mobileVerified is true: changing a verified number should
+ * go through re-verification, not a silent overwrite.
+ */
+export async function setPendingMobile(id, mobile) {
+  const user = await User.findById(id);
+  if (!user) {
+    throw new AuthError("User not found.", 404);
+  }
+  if (user.mobileVerified) {
+    throw new AuthError("Your mobile number is already verified. Contact support to change it.", 409);
+  }
+  if (!isValidMobile(mobile)) {
+    throw new AuthError("Mobile must be a valid 10-digit Indian number.", 422);
+  }
+  const trimmed = mobile.trim();
+  const clash = await User.findOne({ mobile: trimmed, _id: { $ne: user._id } });
+  if (clash) {
+    throw new AuthError("This mobile number is already registered to another account.", 409);
+  }
+  user.mobile = trimmed;
+  await user.save();
   return toPublicUser(user);
 }

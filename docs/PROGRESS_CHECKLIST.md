@@ -51,7 +51,23 @@
       `docs/ATLAS_SETUP.md` for the diagnosis if it comes up again).
 
 ## Phase 4 — Google Sign-In, email OTP & mobile OTP
-- [ ] Not started
+- [x] `User` model: optional `passwordHash`/`mobile`, `googleId`, `active` flag
+- [x] `OtpChallenge` model + `utils/otp.js` (crypto-random 6-digit codes, bcrypt-hashed) — unit tested
+- [x] `otpService.js`: request/verify with resend cooldown, hourly send cap, max-attempt lockout, old-code invalidation
+- [x] Notification provider abstraction: `console` (dev/test, logs only) + real `resend`/`msg91` implementations behind env flags
+- [x] `POST /api/auth/otp/request` + `POST /api/auth/otp/verify` (authenticated, tied to the user's own stored email/mobile — never a client-supplied address) + per-IP rate limiter
+- [x] `PATCH /api/auth/profile/mobile` (for Google-only accounts to add a mobile number)
+- [x] Google Sign-In: `google-auth-library` ID token verification, pure `decideGoogleAuthAction()` decision logic (login/link/create/conflict) — unit tested — + `googleAuthService.js` DB wiring + `POST /api/auth/google`
+- [x] Account-linking security: an existing-but-unverified email is refused, not auto-linked (prevents the password-takeover attack — see `docs/ARCHITECTURE.md` §6b)
+- [x] 10 new automated unit tests, all passing (21 total with Phase 3's), covering every piece of logic that doesn't need a live database/Google token
+- [x] Frontend: `AuthContext`, `Login`/`Register`/`VerifyAccount` pages, resend-cooldown OTP UI, Google Sign-In button (with a clear placeholder when unconfigured), header login/logout state — visually verified via Playwright at desktop and mobile widths, including a real (DB-less) register attempt surfacing the backend's error cleanly in the UI
+- [ ] Live Google Sign-In tested end-to-end — **pending on your machine**,
+      see `docs/GOOGLE_OAUTH_SETUP.md` (this cloud session has no Google
+      OAuth Client ID)
+- [ ] Live email/mobile OTP request+verify tested against your real Atlas
+      database (dev/test "console" mode still needed for this — it doesn't
+      require Resend/MSG91 accounts, just your backend terminal open to read
+      the printed code)
 
 ## Phase 5 — Product research & verified catalogue
 - [ ] Not started

@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { business } from "../config/business.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import "./Header.css";
 
 /**
@@ -11,6 +13,7 @@ import "./Header.css";
  */
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user, loading, logout } = useAuth();
 
   const navLinks = [
     { label: "Home", href: "/" },
@@ -48,6 +51,25 @@ export default function Header() {
               {link.label}
             </a>
           ))}
+
+          {!loading && (
+            <div className="site-header__auth" onClick={() => setMenuOpen(false)}>
+              {user ? (
+                <>
+                  {!user.active && <Link to="/verify-account">Verify account</Link>}
+                  <span className="site-header__greeting">Hi, {user.name.split(" ")[0]}</span>
+                  <button type="button" className="site-header__logout" onClick={logout}>
+                    Log out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link to="/login">Log in</Link>
+                  <Link to="/register">Register</Link>
+                </>
+              )}
+            </div>
+          )}
         </nav>
       </div>
     </header>

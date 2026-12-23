@@ -282,3 +282,144 @@ phases. Add to this at the end of each phase — don't rewrite history.
       `authService`, and the `User` model, and why each exists separately.
 - [x] I manually promoted a user to `"admin"` in Atlas and understand why
       that's a stopgap until Phase 9's admin dashboard exists.
+
+## Phase 4 — Google Sign-In, email OTP & mobile OTP
+
+**Concepts covered**
+- Why a brand-new "channel" (Google, email OTP, mobile OTP) doesn't need a
+  brand-new user table — `passwordHash`, `mobile`, and `googleId` all became
+  *optional* on the one `User` model, with `authService` (not the schema)
+  enforcing which combination is actually valid for each sign-up path.
+- The difference between "exists" and "usable": the new `active` flag is
+  the single source of truth the rest of the app should check, recomputed
+  in one place (`recomputeActive()`) instead of scattered `if` checks.
+- Why OTPs use `crypto.randomInt`, not `Math.random()` — the latter is a
+  fast, predictable pseudo-random generator meant for simulations/games,
+  never for anything security-sensitive, because its output can in
+  principle be predicted.
+- Defense in depth on a 6-digit code: hashing alone isn't enough (10^6
+  guesses is nothing for a computer) — a resend cooldown, an hourly send
+  cap, and a max-attempts-per-code lockout all have to work together.
+- The notification **provider abstraction** pattern: `otpService` calls
+  `sendEmail()`/`sendSms()` and never knows or cares whether that's really
+  going out or just being printed to a terminal — swapping dev→real
+  delivery is a `.env` change, not a code change.
+- The real security reason Google Sign-In can't just "match by email" and
+  auto-link accounts: an attacker could register a victim's email with a
+  password of their own choosing (never verifying it, since they don't own
+  that inbox) — auto-linking would hand them continued access once the real
+  owner later signs in with Google. The fix: only auto-link when the
+  existing account's email is already *verified*.
+- Separating **pure decision logic** from the database/network code around
+  it (`decideGoogleAuthAction()`) specifically to make a branch-heavy,
+  security-relevant decision unit-testable without a real database or a
+  real Google token — the same instinct as Phase 3's `validateRegistration()`.
+- OAuth ID tokens vs. the authorization-code OAuth flow: this app uses
+  Google Identity Services' button, which hands the frontend a signed ID
+  token directly — no client secret, no server-side code exchange, just
+  server-side signature verification of a token the frontend already has.
+
+**Technologies touched**
+- `google-auth-library` (Google ID token verification)
+- `node:crypto`'s `randomInt` (cryptographically secure random numbers)
+- MongoDB TTL indexes (`expireAfterSeconds`) — letting the database itself
+  clean up old OTP challenge documents instead of a manual cleanup job
+- Google Identity Services' client-side JS SDK (the "Sign in with Google"
+  button)
+- React Context (`AuthContext`) for app-wide auth state, with the JWT
+  persisted in `localStorage`
+
+**Files created**
+- `backend/src/models/OtpChallenge.js`, `backend/src/utils/otp.js` (+ test)
+- `backend/src/services/otpService.js`
+- `backend/src/services/notifications/{emailProvider,smsProvider,notificationService}.js`
+- `backend/src/services/googleAuthDecision.js` (+ test), `googleAuthService.js`
+- `backend/src/controllers/otpController.js`, `profileController.js`
+- `backend/src/middleware/rateLimit.js`
+- `frontend/src/context/AuthContext.jsx`
+- `frontend/src/services/apiClient.js`, `authApi.js`
+- `frontend/src/pages/Login.jsx`, `Register.jsx`, `VerifyAccount.jsx` (+ CSS)
+- `frontend/src/components/GoogleSignInButton.jsx`
+- `docs/GOOGLE_OAUTH_SETUP.md` (how to create a free Google OAuth Client ID
+  and test this phase's Google Sign-In on your own machine)
+
+**APIs implemented**
+- `POST /api/auth/google` → verifies a Google ID token, logs in / links /
+  creates an account, or refuses an unsafe auto-link
+- `POST /api/auth/otp/request` / `POST /api/auth/otp/verify` (authenticated)
+- `PATCH /api/auth/profile/mobile` (authenticated, for Google-only accounts)
+
+**Errors resolved**
+- None yet logged here from live testing — this phase's actual Google
+  Sign-In click-through and real OTP request/verify round trip are still
+  pending on your machine (same reason as Phase 3: this cloud session can't
+  reach MongoDB Atlas, and it also has no Google OAuth Client ID of its
+  own). Whatever comes up gets added here the same way Phase 3's DNS/
+  PowerShell issues did.
+
+**Tests completed**
+- 10 new automated unit tests (`node --test`), all passing — 21 total with
+  Phase 3's: OTP code format/randomness, OTP hash/verify round-trip, and
+  every branch of the Google account-linking decision (login/link/create/
+  conflict), including the security-critical "don't auto-link an
+  unverified account" case
+- Manual (this session): full `npm run build`, backend boot + route
+  mounting verified via curl (health/register/google all respond
+  correctly without a database), and the new Login/Register/VerifyAccount
+  pages + header auth state visually verified via Playwright at desktop
+  and mobile widths — including a real register attempt against a DB-less
+  backend, confirming the error surfaces cleanly in the UI instead of
+  crashing
+- **Not yet done** (needs your machine): a real Google Sign-In click-through
+  (needs your own Google OAuth Client ID — see `docs/GOOGLE_OAUTH_SETUP.md`)
+  and a real OTP request→verify round trip against your Atlas database
+  (dev/test "console" mode doesn't need Resend/MSG91 accounts — just your
+  backend terminal open to read the printed code)
+
+**Pending learning topics (for later phases)**
+- Real email/SMS provider integration (Resend, MSG91) once you're ready to
+  go live — the code is written and ready, just untested against the real
+  APIs (see `docs/EXTERNAL_SERVICES_AND_COSTS.md` for the India-specific
+  DLT template requirement for SMS)
+- Payment-time OTP re-verification (Phase 8 reuses this same `otpService`)
+- Automated integration testing against a real or in-memory database
+  (Phase 12 — deferred for the same reason as Phase 3)
+
+### Practical task (try this yourself)
+
+1. Follow `docs/GOOGLE_OAUTH_SETUP.md` end to end: create a free Google
+   OAuth Client ID, add it to both `.env` files, and click through a real
+   Google Sign-In.
+2. With your backend's terminal visible, register a new account and watch
+   for the `[DEV EMAIL — not actually sent]` console log — that's your real
+   OTP, printed instead of emailed, in dev/test mode. Use it to verify your
+   email on `/verify-account`.
+3. Try requesting a new OTP twice in a row within a few seconds — read the
+   cooldown error message and find the exact line of code that produced it.
+4. In `backend/src/services/googleAuthDecision.js`, trace through what
+   happens if you comment out the `existingByEmail.emailVerified` check in
+   the `"link"` branch — then read the test that would have caught it.
+
+### Interview / viva questions
+
+1. Why is `crypto.randomInt` used instead of `Math.random()` for generating
+   the OTP code?
+2. Why does a 6-digit OTP need both hashing *and* a max-attempts lockout to
+   actually be secure? What would go wrong with just one of the two?
+3. Explain, in your own words, why Google Sign-In can't safely auto-link to
+   an existing account just because the email address matches.
+4. What's the practical difference between the `console` and `resend`
+   email providers from the rest of the app's point of view? Why was it
+   built this way?
+
+### Completion checklist
+
+- [ ] I created a free Google OAuth Client ID and successfully signed in
+      with my own Google account.
+- [ ] I registered a new account, found the OTP in my backend's terminal
+      log, and used it to verify my email.
+- [ ] I can explain why requesting OTPs is tied to my own logged-in
+      identity rather than accepting an email/mobile number from the
+      request body.
+- [ ] I understand what `active: false` means for a brand-new account and
+      what has to happen before it becomes `true`.

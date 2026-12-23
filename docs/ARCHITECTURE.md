@@ -108,6 +108,57 @@ auth methods can share one UI.
   stops an attacker from using the error message to discover which emails are
   registered.
 
+## 6b. Google Sign-In & OTP verification (Phase 4)
+
+- **Three ways in, one `User` model**: password+email (Phase 3), Google
+  Sign-In, or either plus OTP-verified email/mobile. `passwordHash`,
+  `mobile`, and `googleId` are all optional at the schema level (a
+  Google-only account has no password; a brand-new Google account has no
+  mobile yet) — `authService` enforces the real rules (e.g. a password
+  login needs a `passwordHash` to exist) rather than the schema.
+- **`active` flag**: the one field the rest of the app should check to
+  decide if an account is usable. It only flips to `true` once both
+  `emailVerified` and `mobileVerified` are true — recomputed by
+  `authService.recomputeActive()` after any OTP success or Google linking.
+- **OTP design** (`models/OtpChallenge.js`, `services/otpService.js`,
+  `utils/otp.js`): a 6-digit code (via `crypto.randomInt`, not
+  `Math.random()` — the latter isn't cryptographically secure) is hashed
+  with bcrypt before storage, never stored or returned in plain text.
+  Defense in depth: a resend cooldown, an hourly send cap per identifier,
+  and a max-attempts cap per code, all configurable via `.env`. Requesting
+  a new code invalidates any earlier unconsumed one for the same
+  (identifier, purpose), so an old code can't still be used after a resend.
+- **OTP requests are tied to the logged-in user, not a client-supplied
+  address**: `POST /api/auth/otp/request` always sends to the
+  *authenticated* user's own stored email/mobile — never an address the
+  client passes in. Otherwise a logged-in attacker could spam OTP messages
+  to any email or phone number they typed in, at this app's expense.
+- **Dev/test mode for delivery** (`services/notifications/`): email/SMS
+  "sending" is a swappable provider — `console` (default) just logs the
+  code to this server's terminal, so the whole OTP flow is testable with
+  zero external accounts. Switching to real delivery (`EMAIL_PROVIDER=resend`,
+  `SMS_PROVIDER=msg91`) is a `.env` change only; no code changes. See
+  `docs/EXTERNAL_SERVICES_AND_COSTS.md` for provider setup, including the
+  India-specific DLT template requirement for SMS.
+- **Google Sign-In account linking, and the attack it prevents**
+  (`services/googleAuthDecision.js`, `services/googleAuthService.js`): the
+  *decision* of what to do (log in / link / create / refuse) is a pure,
+  dependency-free function, kept separate from the database/network code
+  around it specifically so it's unit-testable without a real Google token
+  or database. The one subtle rule it encodes: if someone's Google email
+  matches an **existing but unverified** account, we refuse to auto-link —
+  an attacker could have registered that email with a password of their
+  own choosing without ever controlling the real inbox (so it stays
+  unverified forever for them); auto-linking would let that attacker's
+  password keep working on what's now the real owner's account. Only an
+  already-*verified* existing account is safe to link automatically.
+- **Google token verification happens server-side**
+  (`verifyGoogleIdToken`): the frontend never trusts the Google button's
+  response by itself — it hands the signed token to the backend, which
+  asks Google's own library to verify the signature, expiry, and that the
+  token was really issued for this app's Client ID, before trusting any of
+  its contents (email, name, etc.).
+
 ## 6. Environment variables (`.env.example`)
 
 Both `backend/` and `frontend/` have a `.env.example` file. This lists **every**
@@ -119,8 +170,9 @@ committed to Git so anyone (including future-you) knows what to configure; the r
 
 ## 7. What's deliberately *not* built yet
 
-No authentication, no database models, no payment code, no product catalogue, no
-delivery pricing, no admin dashboard. Building these now — before the foundations are
-explained and tested — would violate the "no uncontrolled, all-at-once generation"
-instruction and would leave you with code you don't understand. Each phase in
-[`ROADMAP.md`](ROADMAP.md) adds exactly one working layer.
+As of Phase 4: no verified product catalogue, no payment code, no delivery
+pricing, no admin/delivery dashboards. Building these now — before the
+foundations are explained and tested — would violate the "no uncontrolled,
+all-at-once generation" instruction and would leave you with code you don't
+understand. Each phase in [`ROADMAP.md`](ROADMAP.md) adds exactly one
+working layer.

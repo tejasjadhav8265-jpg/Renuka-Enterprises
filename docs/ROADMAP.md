@@ -8,7 +8,7 @@ built out of order.
 | 1 | Planning, architecture & environment setup | ✅ **Done.** Repo structure, docs, runnable skeleton (this phase). |
 | 2 | Logo, branding & responsive frontend | ✅ **Done.** Original logo, color system, owner photo wired into an About section, responsive layout shell. |
 | 3 | Database, backend & authentication | ✅ **Done — fully verified.** Mongoose models, password hashing, JWT, role-based access, live Atlas register/login/me round-trip confirmed. |
-| 4 | Google Sign-In, email OTP & mobile OTP | OAuth token verification, secure OTP generation/storage/rate-limiting. |
+| 4 | Google Sign-In, email OTP & mobile OTP | ⏳ **Code complete, unit-tested, UI-verified.** Google Sign-In, OTP infra (dev/test mode), login/register/verify-account pages — live Google + real-provider testing pending (see `docs/GOOGLE_OAUTH_SETUP.md`). |
 | 5 | Product research & verified catalogue | Researched, source-verified product data; admin approval workflow; price history. |
 | 6 | Browsing, comparison, wishlist & cart | Catalogue UI, filters, product comparison, wishlist, cart state. |
 | 7 | Address management & delivery pricing | Google Maps Routes API driving-distance delivery fee calculation, Nashik service-area validation. |

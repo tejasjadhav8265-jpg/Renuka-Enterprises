@@ -6,8 +6,18 @@ import mongoose from "mongoose";
  * plain text: only `passwordHash`, produced by authService.hashPassword().
  *
  * emailVerified/mobileVerified default to false and stay false until Phase 4's
- * OTP flow marks them true — they are NOT set true just because a user typed
- * an email/mobile at registration.
+ * OTP flow (or, for email, a trusted Google token) marks them true — they are
+ * NOT set true just because a user typed an email/mobile at registration.
+ *
+ * `passwordHash` and `mobile` are optional at the schema level because a
+ * brand-new Google Sign-In account has neither yet (no password is ever set,
+ * and Google doesn't reliably supply a phone number) — authService enforces
+ * that a user has at least one of passwordHash/googleId, and the Google auth
+ * flow requires a verified mobile before `active` can become true.
+ *
+ * `active` is the single flag the rest of the app should check to decide
+ * whether an account is usable — it only becomes true once every required
+ * verification for that account's sign-up path is complete.
  */
 const userSchema = new mongoose.Schema(
   {
@@ -21,11 +31,18 @@ const userSchema = new mongoose.Schema(
     },
     mobile: {
       type: String,
-      required: true,
-      unique: true,
       trim: true,
+      default: undefined, // undefined (not null) so `sparse` allows many docs without one
+      unique: true,
+      sparse: true,
     },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String, default: undefined },
+    googleId: {
+      type: String,
+      default: undefined,
+      unique: true,
+      sparse: true,
+    },
     role: {
       type: String,
       enum: ["customer", "admin", "delivery"],
@@ -33,7 +50,7 @@ const userSchema = new mongoose.Schema(
     },
     emailVerified: { type: Boolean, default: false },
     mobileVerified: { type: Boolean, default: false },
-    googleId: { type: String, default: null }, // wired up in Phase 4
+    active: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
