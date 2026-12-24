@@ -59,8 +59,9 @@ export default function Home() {
       <section className="notice">
         <div className="container">
           <p>
-            This is a Phase 2 placeholder page — branding and layout only.
-            Product browsing, cart and checkout arrive in later phases.
+            <a href="/products">Browse our products</a> — real inverters and
+            batteries with specs, comparison, and a cart. Checkout, delivery
+            pricing and payments arrive in later phases.
           </p>
         </div>
       </section>

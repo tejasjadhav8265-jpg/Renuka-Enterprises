@@ -4,10 +4,15 @@ import Home from "./pages/Home.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
 import VerifyAccount from "./pages/VerifyAccount.jsx";
+import Products from "./pages/Products.jsx";
+import ProductDetail from "./pages/ProductDetail.jsx";
+import Compare from "./pages/Compare.jsx";
+import Cart from "./pages/Cart.jsx";
+import Wishlist from "./pages/Wishlist.jsx";
 
 /**
- * Later phases add /products, /cart, /checkout, /admin, /delivery, etc.
- * here — each still wrapped in <Layout>.
+ * Later phases add /checkout, /admin, /delivery, etc. here — each still
+ * wrapped in <Layout>.
  */
 export default function App() {
   return (
@@ -17,6 +22,11 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/verify-account" element={<VerifyAccount />} />
+        <Route path="/products" element={<Products />} />
+        <Route path="/products/:id" element={<ProductDetail />} />
+        <Route path="/compare" element={<Compare />} />
+        <Route path="/cart" element={<Cart />} />
+        <Route path="/wishlist" element={<Wishlist />} />
       </Routes>
     </Layout>
   );

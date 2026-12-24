@@ -543,8 +543,129 @@ phases. Add to this at the end of each phase — don't rewrite history.
 - [ ] I can explain, in my own words, why `referencePrice` and
       `sellingPrice` are different fields that are never derived from each
       other.
-- [ ] I set a real selling price on at least one product via
+- [x] I set a real selling price on at least one product via
       `PATCH /api/products/:id/price` and saw it recorded in
       `priceHistory`.
-- [ ] I read `docs/PRODUCT_RESEARCH.md` and understand why the Livguard
+- [x] I read `docs/PRODUCT_RESEARCH.md` and understand why the Livguard
       battery has no price yet.
+
+## Phase 6 — Browsing, comparison, wishlist & cart
+
+**Concepts covered**
+- Why a cart and a wishlist, which look similar on the surface, are built
+  on completely different storage: the cart lives in `localStorage` and
+  works for a logged-out visitor, because forcing a login just to "add to
+  cart" is extra friction most real stores avoid — login is only required
+  once money is about to be involved (checkout, Phase 8). A wishlist, by
+  contrast, is *supposed* to follow you to a different device, so it has
+  to live on the backend, tied to your account.
+- Why cart line items store a price *snapshot* at the moment you add them,
+  not a live reference to the product's current price — and why that
+  snapshot still isn't trusted at checkout time: Phase 8 will re-fetch each
+  product's real, current price from the backend before charging anything,
+  because a number sitting in a browser's `localStorage` can be edited by
+  anyone with DevTools open.
+- Modeling a many-to-many relationship (users ↔ products they've
+  wishlisted) as an array of ids on the `User` document, with Mongoose's
+  `.populate()` turning those ids back into full product objects on read —
+  the same "store a reference, not a copy" idea Phase 5's `priceHistory`
+  used for a different relationship.
+- Comparing an ObjectId to a plain string: `new mongoose.Types.ObjectId("...") !== "..."`
+  even when they represent the same id, because one is an object and the
+  other a string — `containsProduct()` converts both sides with `String()`
+  before comparing, which is why that helper was worth pulling out and
+  unit testing on its own.
+- Restricting product comparison to a single category at a time: since an
+  inverter's and a battery's `specs` share almost no keys, a comparison
+  table spanning both categories would be mostly empty cells — the UI
+  "locks" the category as soon as the first product is selected for
+  comparison, rather than trying to show a comparison that wouldn't mean
+  anything.
+
+**Technologies touched**
+- No new libraries — React Context (again, for Cart/Wishlist, same pattern
+  as Phase 4's AuthContext), `localStorage`, Mongoose's `.populate()`.
+
+**Files created**
+- `backend/src/services/wishlistService.js` (+ test)
+- `backend/src/controllers/wishlistController.js`, `routes/wishlistRoutes.js`
+- `frontend/src/services/productApi.js`, `wishlistApi.js`
+- `frontend/src/context/CartContext.jsx`, `WishlistContext.jsx`
+- `frontend/src/utils/format.js` (currency formatting, spec-key labels)
+- `frontend/src/components/ProductCard.jsx` (+ CSS)
+- `frontend/src/pages/Products.jsx`, `ProductDetail.jsx`, `Compare.jsx`,
+  `Cart.jsx`, `Wishlist.jsx` (+ their CSS)
+
+**APIs implemented**
+- `GET /api/wishlist`, `POST /api/wishlist/:productId`,
+  `DELETE /api/wishlist/:productId` (all require login)
+- (Phase 5's `GET /api/products`/`GET /api/products/:id` are what the new
+  pages actually browse — no new product endpoints needed this phase)
+
+**Tests completed**
+- 4 new automated unit tests (`node --test`), all passing — 31 total:
+  `containsProduct` against a string-id wishlist, a missing id, an
+  ObjectId-like object (the string-vs-object comparison case above), and
+  an empty wishlist
+- Manual (this session): frontend build succeeds (57 modules); backend
+  boots cleanly with the new wishlist routes mounted; Playwright-verified
+  (no live database available in this session) that every error/empty
+  state renders cleanly instead of crashing — the Products page's "could
+  not load products" message, an empty cart, an empty compare page, and a
+  "product not found" page for a bogus id — plus that the Header shows the
+  new Cart link/badge and Home's updated copy
+- **Not yet done** (needs your machine, with the real seeded catalogue):
+  actually browsing the 7 real products, adding one to the cart, saving
+  one to your wishlist while logged in, and comparing two products of the
+  same category
+
+**Pending learning topics (for later phases)**
+- Checkout re-validating cart prices against the live database instead of
+  trusting the browser's snapshot (Phase 8)
+- Delivery pricing based on address (Phase 7, immediately next)
+- Real product photography (tracked as a known gap, not faked with stock
+  images — see `docs/ARCHITECTURE.md` §6d)
+
+### Practical task (try this yourself)
+
+1. With your backend and frontend both running and the Phase 5 seed data
+   in your database, go to `/products` and filter by category, then by
+   brand — confirm the list narrows correctly both times.
+2. Add the Luminous Zelio+ 1100 to your cart (you already gave it a real
+   price earlier), then open `/cart` — change its quantity and watch the
+   subtotal update.
+3. Close your browser tab entirely, reopen `/cart` — confirm your cart
+   item is still there. Then explain in your own words *why* it survived
+   (hint: look at `CartContext.jsx`'s `useEffect`).
+4. Log in, open a product's page, click the heart icon to save it to your
+   wishlist, then open `/wishlist` — confirm it's there. Log out and back
+   in again — confirm it's *still* there (this is the part a cart alone
+   couldn't do).
+5. On `/products`, tick "Compare" on two inverters, click "Compare
+   selected", and look at the table. Then try ticking a battery while an
+   inverter is already selected — notice the checkbox is disabled, and
+   find the line of code in `Products.jsx` that disables it.
+
+### Interview / viva questions
+
+1. Why does the cart work without logging in, while the wishlist requires
+   it? What's the actual difference in what each one is *for*?
+2. A cart line item stores `sellingPrice` as a snapshot at the moment it's
+   added. Why is that snapshot not good enough to actually charge a
+   customer at checkout?
+3. `containsProduct(wishlist, productId)` converts both sides to a string
+   before comparing. What would go wrong if it just used `wishlist.includes(productId)`
+   instead?
+4. Why can't the compare page meaningfully show an inverter and a battery
+   side by side in the same table?
+
+### Completion checklist
+
+- [ ] I can explain why the cart doesn't require login but the wishlist
+      does.
+- [ ] I added a product to my cart, closed and reopened my browser, and
+      confirmed it was still there.
+- [ ] I saved a product to my wishlist while logged in, logged out, logged
+      back in, and confirmed it was still saved.
+- [ ] I compared two products of the same category and understand why
+      comparing across categories isn't offered.

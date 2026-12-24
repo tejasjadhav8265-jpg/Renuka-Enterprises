@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { business } from "../config/business.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useCart } from "../context/CartContext.jsx";
 import "./Header.css";
 
 /**
@@ -14,12 +15,13 @@ import "./Header.css";
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, loading, logout } = useAuth();
+  const { itemCount } = useCart();
 
   const navLinks = [
-    { label: "Home", href: "/" },
-    { label: "Products", href: "#products" },
-    { label: "About", href: "#about" },
-    { label: "Contact", href: "#contact" },
+    { label: "Home", href: "/", isRoute: true },
+    { label: "Products", href: "/products", isRoute: true },
+    { label: "About", href: "#about", isRoute: false },
+    { label: "Contact", href: "#contact", isRoute: false },
   ];
 
   return (
@@ -46,17 +48,28 @@ export default function Header() {
           id="primary-nav"
           className={`site-header__nav ${menuOpen ? "site-header__nav--open" : ""}`}
         >
-          {navLinks.map((link) => (
-            <a key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>
-              {link.label}
-            </a>
-          ))}
+          {navLinks.map((link) =>
+            link.isRoute ? (
+              <Link key={link.href} to={link.href} onClick={() => setMenuOpen(false)}>
+                {link.label}
+              </Link>
+            ) : (
+              <a key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>
+                {link.label}
+              </a>
+            )
+          )}
+
+          <Link to="/cart" className="site-header__cart" onClick={() => setMenuOpen(false)}>
+            Cart{itemCount > 0 && <span className="site-header__cart-badge">{itemCount}</span>}
+          </Link>
 
           {!loading && (
             <div className="site-header__auth" onClick={() => setMenuOpen(false)}>
               {user ? (
                 <>
                   {!user.active && <Link to="/verify-account">Verify account</Link>}
+                  <Link to="/wishlist">Wishlist</Link>
                   <span className="site-header__greeting">Hi, {user.name.split(" ")[0]}</span>
                   <button type="button" className="site-header__logout" onClick={logout}>
                     Log out

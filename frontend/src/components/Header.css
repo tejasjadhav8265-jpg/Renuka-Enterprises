@@ -93,6 +93,27 @@
   color: var(--color-text-muted);
 }
 
+.site-header__cart {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.site-header__cart-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  background: var(--color-green);
+  color: var(--color-white);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 /* Desktop / tablet: inline nav, no hamburger */
 @media (min-width: 768px) {
   .site-header__toggle {

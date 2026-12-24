@@ -189,6 +189,32 @@ auth methods can share one UI.
   route that changes a product requires `requireAuth` + `requireRole("admin")`
   — the same middleware Phase 3 built, reused rather than re-invented.
 
+## 6d. Browsing, comparison, wishlist & cart (Phase 6)
+
+- **Cart is browser-local (`localStorage`), not backend-persisted, and
+  works without logging in.** This is the standard e-commerce pattern:
+  people can add things to a cart while just browsing, and only need to
+  log in once they actually try to check out (Phase 8). Each cart line
+  item stores a *snapshot* of the price at add-time — Phase 8's checkout
+  will re-fetch each product's current `sellingPrice` from the backend
+  rather than trusting anything sitting in a browser, since a price is
+  exactly the kind of value this project's rules say the frontend must
+  never be trusted with.
+- **Wishlist is the opposite**: backend-persisted (a `wishlist` array of
+  Product ids on the `User` model) and requires login, because the whole
+  point of a wishlist is that it follows you across devices and sessions —
+  a `localStorage` wishlist would quietly vanish the moment you switched
+  phones or cleared your browser.
+- **Comparison is restricted to one category at a time** (can't compare an
+  inverter against a battery) because their `specs` objects share almost no
+  fields — a cross-category compare table would mostly be empty cells. The
+  Products page enforces this client-side (the first product you select
+  for comparison "locks in" that category for the rest of the selection).
+- **No product photos yet** — cards and detail pages show brand/specs/price
+  instead. Real product photography is a separate, later task (needs
+  actual photos of actual stock, not stock images), tracked rather than
+  silently faked with placeholder images that look real.
+
 ## 6. Environment variables (`.env.example`)
 
 Both `backend/` and `frontend/` have a `.env.example` file. This lists **every**
@@ -200,10 +226,9 @@ committed to Git so anyone (including future-you) knows what to configure; the r
 
 ## 7. What's deliberately *not* built yet
 
-As of Phase 5: no catalogue *browsing UI* yet (Phase 6 builds the pages that
-call `GET /api/products`), no payment code, no delivery pricing, no
-admin/delivery dashboards (so verifying/pricing products is API-only for
-now). Building these now — before the foundations are explained and tested —
-would violate the "no uncontrolled, all-at-once generation" instruction and
-would leave you with code you don't understand. Each phase in
-[`ROADMAP.md`](ROADMAP.md) adds exactly one working layer.
+As of Phase 6: no checkout/payments, no delivery pricing, no admin/delivery
+dashboards (so verifying/pricing products is still API-only), no product
+photos. Building these now — before the foundations are explained and
+tested — would violate the "no uncontrolled, all-at-once generation"
+instruction and would leave you with code you don't understand. Each phase
+in [`ROADMAP.md`](ROADMAP.md) adds exactly one working layer.

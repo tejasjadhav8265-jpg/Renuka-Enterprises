@@ -97,7 +97,27 @@
       `docs/PRODUCT_RESEARCH.md`)
 
 ## Phase 6 — Browsing, comparison, wishlist & cart
-- [ ] Not started
+- [x] `User.wishlist` field + `wishlistService.js` (unit tested, 4 new
+      tests, 31 total with Phases 3-5's) + `GET/POST/DELETE /api/wishlist`
+      (all require login — there's no guest wishlist)
+- [x] `CartContext` — browser-local (`localStorage`), works without
+      logging in, guards against adding a product with no `sellingPrice`
+- [x] `WishlistContext` — backend-synced, refetches on login/logout
+- [x] `/products` — category + brand filters, product cards (price-or-
+      "contact us", add to cart, wishlist heart, compare checkbox)
+- [x] `/products/:id` — full specs table, price, cart/wishlist actions
+- [x] `/compare?ids=...` — side-by-side spec table, same category only
+- [x] `/cart`, `/wishlist` pages; Header: real `/products` link, cart
+      item-count badge, wishlist link when logged in
+- [x] 4 new automated unit tests, all passing (31 total)
+- [x] Manual (this session): frontend build succeeds; backend boots with
+      the new wishlist routes mounted; Playwright-verified the error/empty
+      states render cleanly with no database connected (Products page's
+      "could not load" message, empty cart, empty compare, product-not-
+      found) and that Home/Header show the new Cart link and updated copy
+- [ ] Live happy-path test on your machine — **pending**: browsing the real
+      7-product catalogue, adding one to cart, saving one to your wishlist
+      while logged in, and comparing two same-category products
 
 ## Phase 7 — Address management & delivery pricing
 - [ ] Not started

@@ -51,6 +51,12 @@ const userSchema = new mongoose.Schema(
     emailVerified: { type: Boolean, default: false },
     mobileVerified: { type: Boolean, default: false },
     active: { type: Boolean, default: false },
+
+    // Phase 6: persists across devices/sessions, unlike the cart (which is
+    // deliberately browser-local so guests can shop without an account —
+    // see ARCHITECTURE.md §6d). Stores Product _ids, not copies of product
+    // data, so it always reflects the current catalogue.
+    wishlist: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Product" }], default: [] },
   },
   { timestamps: true }
 );
