@@ -89,8 +89,9 @@
       range cited to a real source, see `docs/PRODUCT_RESEARCH.md`
 - [x] Seed script (`backend/src/scripts/seedProducts.js`) — boot-verified
       (route returns 503 without a DB, as expected; all imports parse)
-- [ ] Seed script actually run against your real Atlas database — **pending
-      on your machine**: `cd backend && node src/scripts/seedProducts.js`
+- [x] Seed script run against your real Atlas database and verified live —
+      `GET /api/products` confirmed all 7 products present with correct
+      specs, reference prices, and sources.
 - [ ] Owner has reviewed the researched data and set a real `sellingPrice`
       on each product (currently all `null` by design — see
       `docs/PRODUCT_RESEARCH.md`)
