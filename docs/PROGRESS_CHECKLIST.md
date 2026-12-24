@@ -146,12 +146,10 @@
       `/login` when logged out and the cart's delivery-estimate panel shows
       the correct "log in" / "add an address" prompts with no database
       configured
-- [ ] Live test on your machine: save a real address with the default
-      (free) `osm` provider, see it geocode successfully, and get a
-      delivery estimate for it — this cloud session can't reach
-      Nominatim's service to test the real network call itself (same
-      network restriction that's applied all session), so this needs your
-      machine
+- [x] Live test on your machine: saved a real address (geocoded correctly
+      at street-level precision after a real bug was found and fixed — see
+      below) and got a real delivery estimate: 11 km, ~26 min drive, ₹160
+      fee, matching the fee formula exactly
 - [ ] Optional, later: switch to `MAPS_PROVIDER=google` for real
       driving-distance accuracy once/if you're comfortable with a Google
       Cloud billing account (see `docs/GOOGLE_MAPS_SETUP.md`) — not
