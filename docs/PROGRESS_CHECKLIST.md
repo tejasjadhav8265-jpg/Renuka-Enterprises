@@ -115,9 +115,11 @@
       states render cleanly with no database connected (Products page's
       "could not load" message, empty cart, empty compare, product-not-
       found) and that Home/Header show the new Cart link and updated copy
-- [ ] Live happy-path test on your machine — **pending**: browsing the real
-      7-product catalogue, adding one to cart, saving one to your wishlist
-      while logged in, and comparing two same-category products
+- [x] Live happy-path test on your machine — confirmed: browsed the real
+      7-product catalogue (filters working, prices/"contact us" correct),
+      added the priced product to cart (persisted, correct subtotal),
+      saved a product to wishlist while logged in (confirmed on the
+      wishlist page), compared two batteries side by side.
 
 ## Phase 7 — Address management & delivery pricing
 - [ ] Not started
