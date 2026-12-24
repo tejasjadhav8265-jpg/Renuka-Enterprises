@@ -1,0 +1,70 @@
+import mongoose from "mongoose";
+
+/**
+ * A line item as it was at order time — a copy, not a live reference. If
+ * Renuka Enterprises changes a product's price next week, every past order
+ * must still show what the customer actually paid, so title/brand/price are
+ * duplicated onto the order rather than looked up through `product` each
+ * time it's displayed. `product` itself is kept only so the catalogue page
+ * can still be linked to from order history.
+ */
+const orderItemSchema = new mongoose.Schema(
+  {
+    product: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
+    title: { type: String, required: true },
+    brand: { type: String, required: true },
+    sellingPrice: { type: Number, required: true },
+    quantity: { type: Number, required: true, min: 1 },
+  },
+  { _id: false }
+);
+
+// A copy of the Address document at order time, for the same reason as
+// orderItemSchema above — if the customer edits or deletes that address
+// later, this order must still show where it was actually delivered to.
+const addressSnapshotSchema = new mongoose.Schema(
+  {
+    label: String,
+    line1: String,
+    line2: String,
+    city: String,
+    state: String,
+    pincode: String,
+    lat: Number,
+    lng: Number,
+  },
+  { _id: false }
+);
+
+const orderSchema = new mongoose.Schema(
+  {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    items: { type: [orderItemSchema], required: true },
+    address: { type: addressSnapshotSchema, required: true },
+
+    subtotal: { type: Number, required: true },
+    deliveryFee: { type: Number, required: true },
+    deliveryDistanceKm: { type: Number },
+    total: { type: Number, required: true },
+
+    paymentMethod: { type: String, enum: ["cod", "upi"], required: true },
+    // "pending" covers both "COD, not yet collected" and "UPI order created,
+    // payment not yet confirmed." Richer order-lifecycle tracking (shipped,
+    // out for delivery, collected) is Phase 9/10's admin/delivery dashboards.
+    paymentStatus: { type: String, enum: ["pending", "paid", "failed"], default: "pending" },
+    orderStatus: { type: String, enum: ["placed", "cancelled"], default: "placed" },
+
+    razorpay: {
+      orderId: String,
+      paymentId: String,
+      signature: String,
+    },
+
+    otpVerifiedAt: { type: Date, required: true },
+  },
+  { timestamps: true }
+);
+
+orderSchema.index({ user: 1, createdAt: -1 });
+
+export const Order = mongoose.model("Order", orderSchema);

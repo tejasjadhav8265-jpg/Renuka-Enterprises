@@ -62,12 +62,13 @@ export default function Cart() {
         <span>Subtotal</span>
         <strong>{formatPrice(subtotal)}</strong>
       </div>
-      <p className="cart-page__note">
-        Installation and final checkout pricing come in a later phase — the
-        estimate below is for delivery only.
-      </p>
+      <p className="cart-page__note">Installation pricing comes in a later phase.</p>
 
       <DeliveryEstimate />
+
+      <Link to="/checkout" className="cart-page__checkout">
+        Proceed to Checkout
+      </Link>
     </div>
   );
 }

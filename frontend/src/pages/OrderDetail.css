@@ -1,0 +1,102 @@
+.order-detail-page {
+  padding: var(--space-6) 0;
+  max-width: 640px;
+}
+
+.order-detail-page h1 {
+  color: var(--color-navy);
+  margin-bottom: var(--space-1);
+}
+
+.order-detail-page__id {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-4);
+}
+
+.order-detail-page__error {
+  background: #fdecea;
+  color: #9b1c1c;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.order-detail-page__section {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.order-detail-page__section h2 {
+  font-size: var(--font-size-base);
+  color: var(--color-navy);
+  margin: 0 0 var(--space-3);
+}
+
+.order-detail-page__section p {
+  margin: 0 0 var(--space-1);
+}
+
+.order-detail-page__items {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-3);
+}
+
+.order-detail-page__items li {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-1) 0;
+  font-size: var(--font-size-sm);
+}
+
+.order-detail-page__totals {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+
+.order-detail-page__totals > div {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-1) 0;
+}
+
+.order-detail-page__grand-total {
+  font-weight: 700;
+  font-size: var(--font-size-lg);
+  color: var(--color-navy);
+}
+
+.order-detail-page__status {
+  font-weight: 600;
+}
+
+.order-detail-page__status--paid {
+  color: #1a7f37;
+}
+
+.order-detail-page__status--pending {
+  color: #9a6700;
+}
+
+.order-detail-page__status--failed {
+  color: #9b1c1c;
+}
+
+.order-detail-page__section button {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-navy);
+  color: var(--color-white);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.order-detail-page__section button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

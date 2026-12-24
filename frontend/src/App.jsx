@@ -10,10 +10,13 @@ import Compare from "./pages/Compare.jsx";
 import Cart from "./pages/Cart.jsx";
 import Wishlist from "./pages/Wishlist.jsx";
 import Addresses from "./pages/Addresses.jsx";
+import Checkout from "./pages/Checkout.jsx";
+import OrderDetail from "./pages/OrderDetail.jsx";
+import Orders from "./pages/Orders.jsx";
 
 /**
- * Later phases add /checkout, /admin, /delivery, etc. here — each still
- * wrapped in <Layout>.
+ * Later phases add /admin, /delivery, etc. here — each still wrapped in
+ * <Layout>.
  */
 export default function App() {
   return (
@@ -29,6 +32,9 @@ export default function App() {
         <Route path="/cart" element={<Cart />} />
         <Route path="/wishlist" element={<Wishlist />} />
         <Route path="/addresses" element={<Addresses />} />
+        <Route path="/checkout" element={<Checkout />} />
+        <Route path="/orders" element={<Orders />} />
+        <Route path="/orders/:id" element={<OrderDetail />} />
       </Routes>
     </Layout>
   );

@@ -1,0 +1,66 @@
+.orders-page {
+  padding: var(--space-6) 0;
+  max-width: 640px;
+}
+
+.orders-page h1 {
+  color: var(--color-navy);
+  margin-bottom: var(--space-4);
+}
+
+.orders-page__error {
+  background: #fdecea;
+  color: #9b1c1c;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-4);
+}
+
+.orders-page__list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  text-decoration: none;
+  color: var(--color-text);
+}
+
+.order-row__id {
+  font-weight: 600;
+  color: var(--color-navy);
+}
+
+.order-row__date {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.order-row__status {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.order-row__status--paid {
+  color: #1a7f37;
+}
+
+.order-row__status--pending {
+  color: #9a6700;
+}
+
+.order-row__status--failed {
+  color: #9b1c1c;
+}

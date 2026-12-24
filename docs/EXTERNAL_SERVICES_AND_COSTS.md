@@ -15,7 +15,7 @@ limits) as subject to change.
 | Email provider (e.g. Resend, SendGrid) | OTP emails, order confirmations | 4 | Free tiers typically cover a few hundred to a few thousand emails/month |
 | SMS/OTP provider (e.g. MSG91, Twilio) | Mobile OTP | 4 | Pay-per-SMS; roughly ₹0.15–0.25 per SMS in India, no meaningful free tier. **Also requires a one-time DLT template registration — see note below.** |
 | Google Maps Routes API (optional) | Delivery distance calculation | 7 | **Not used by default** — default is free (OpenStreetMap Nominatim + straight-line estimate, no account needed). Only if you opt in: pay-per-request after Google's monthly free credit; usage-based, and requires a billing account (card on file) |
-| Razorpay or Cashfree | UPI payment processing | 8 | Typically ~2% per transaction; requires business KYC and bank settlement setup |
+| Razorpay | UPI payment processing | 8 | **Free to develop with** — test-mode API keys need no KYC, no card, no bank account (see `docs/RAZORPAY_SETUP.md`). Only going live (accepting real customer payments) needs business KYC, bank settlement setup, and Razorpay's standard ~2% per-transaction fee |
 | Domain name | Branding, professional email | 2–13 | Roughly ₹800–1500/year for a `.com` or `.in` domain |
 | Google OAuth (Sign-In) | "Continue with Google" | 4 | Free |
 
@@ -40,10 +40,11 @@ needs to actually send a real SMS (dev/test mode works without it, see
 - **GST registration**: not yet registered — tax settings must support adding a GSTIN
   later.
 - **Domain**: not yet purchased — nothing should hardcode a domain name.
-- **Payment gateway account**: the business's current personal UPI is not automatically
-  eligible for commercial gateway integration — Razorpay/Cashfree onboarding (KYC,
-  bank account linking, settlement) needs to start well before Phase 8, since it can
-  take time to approve.
+- **Payment gateway account**: Phase 8 was built and tested against Razorpay's free
+  test mode, which needs no KYC. The business's current personal UPI is not
+  automatically eligible to go *live* on a commercial gateway, though — Razorpay's
+  KYC/bank-account-linking approval should start well before accepting real customer
+  payments, since it can take time to approve.
 
 ## Free-tier-first approach
 

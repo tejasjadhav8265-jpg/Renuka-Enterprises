@@ -816,3 +816,164 @@ phases. Add to this at the end of each phase — don't rewrite history.
       area" instead of just a very large fee.
 - [ ] I understand why the straight-line estimate can differ from a real
       driving distance, and in which situations the gap would be bigger.
+
+## Phase 8 — Checkout, payment-time OTP, UPI/COD
+
+**Concepts covered**
+- **Never trust a client for anything that touches money.** The cart only
+  ever sends `{productId, quantity}` — `orderService.createOrder()` looks up
+  each product's *current* price in the database itself and builds the
+  order from that. Editing the cart's data in your browser's dev tools to
+  claim a lower price does literally nothing; the real price always wins.
+  This is the payoff of a rule that's been stated since Phase 6 ("the cart's
+  stored price is just a snapshot for display") actually being enforced at
+  the one place where it matters.
+- **Payment-time OTP re-verification, done right**: the master prompt's
+  requirement is a *fresh* code immediately before an order, regardless of
+  how long the user has been logged in. Rather than building new OTP
+  infrastructure, Phase 4's generic `otpService` (identifier + channel +
+  purpose) just got one new purpose value — `"checkout_payment"` — proof
+  that designing it generically back then, instead of hardcoding it to
+  registration, was worth it. The code is checked *inside* `createOrder()`,
+  right before the order is written, not at an earlier "mark verified" step
+  — a flag set a few minutes ago and trusted later would defeat the point.
+- **Why a payment needs a cryptographic proof, not just a browser's word for
+  it.** After a Razorpay payment, the frontend gets a `handler` callback
+  saying "it succeeded" — but a callback is just JavaScript running in the
+  user's own browser, which anyone could fake by calling it directly from
+  the console. What actually proves money moved is the **signature**
+  Razorpay sends alongside it: an HMAC-SHA256 hash of the order id and
+  payment id, signed with a secret key only Razorpay and your own backend
+  hold. `razorpayService.verifyPaymentSignature()` recomputes that hash
+  itself and compares it — only a match (which an attacker can't produce
+  without the secret) marks the order "paid." This is a pure function (no
+  network call), so it's unit-tested directly with known good, tampered, and
+  swapped-payment-id signature pairs.
+- **HMAC (keyed-hash message authentication code)**, at a practical level:
+  a hash that also depends on a secret key, so two different parties who
+  both hold the key can each independently compute the same value and
+  compare — exactly how Razorpay and this backend "agree" a payment is
+  genuine without either having to trust the other's say-so.
+- **Snapshotting data at the moment of a transaction**, not referencing it
+  live: `Order.items` copies each product's title/brand/price, and
+  `Order.address` copies the address's fields, *at order time*. If the
+  product's price changes next month, or the address is edited or deleted,
+  this order must still show exactly what the customer actually ordered and
+  paid, and where it was actually sent — the same principle as Phase 5's
+  `priceHistory`, applied to a different model.
+- **Test mode vs. live mode** for a payment gateway: Razorpay (like most
+  payment providers) gives you a fully working sandbox — real Checkout UI,
+  real signature verification, zero real money — with no business
+  verification required at all. Going live later (accepting real customer
+  money) is a separate, slower approval step. This is why Phase 8 could be
+  built and genuinely tested without the business's KYC/bank setup existing
+  yet.
+- Why the delivery fee is recomputed again at order time (via Phase 7's
+  `deliveryService`) instead of trusting whatever the checkout page already
+  displayed — the same "never trust a stale client-side number for money"
+  principle as the item prices, just applied to the other number that
+  determines the total.
+
+**Technologies touched**
+- Razorpay (test mode): Node SDK for order creation, hosted Checkout widget
+  (`checkout.razorpay.com/v1/checkout.js` — loaded dynamically, no npm
+  package exists for the browser side) for the actual payment UI, and the
+  signature-verification pattern Razorpay's own docs recommend.
+- Node's built-in `crypto` module (`crypto.createHmac`, `crypto.timingSafeEqual`)
+  for the signature check — no extra dependency needed for that part.
+
+**Files created**
+- `backend/src/models/Order.js`
+- `backend/src/services/razorpayService.js` (+ test) — order creation,
+  pure signature verification
+- `backend/src/services/orderService.js` (+ test) — pure
+  `computeOrderTotals()`, plus `createOrder`/`verifyPayment`/`retryPayment`/
+  `listOrders`/`getOrder`
+- `backend/src/controllers/checkoutController.js`, `orderController.js`
+- `backend/src/routes/checkoutRoutes.js`, `orderRoutes.js`
+- `frontend/src/services/checkoutApi.js`, `orderApi.js`
+- `frontend/src/utils/loadRazorpay.js` — dynamically loads Razorpay's widget
+  script once and caches the promise
+- `frontend/src/pages/Checkout.jsx` (+ CSS), `OrderDetail.jsx` (+ CSS),
+  `Orders.jsx` (+ CSS)
+- `docs/RAZORPAY_SETUP.md`
+
+**APIs implemented**
+- `POST /api/checkout/otp/request` (requires login + a verified mobile)
+- `POST /api/orders` (creates an order; for UPI, also creates a Razorpay
+  order and returns what the frontend needs to open the widget)
+- `POST /api/orders/:id/verify-payment` (checks the Razorpay signature,
+  marks the order paid or failed)
+- `POST /api/orders/:id/retry-payment` (reopens payment for a pending UPI
+  order)
+- `GET /api/orders`, `GET /api/orders/:id` (order history + detail)
+
+**Tests completed**
+- 7 new automated unit tests (`node --test`), all passing — 50 total:
+  `verifyPaymentSignature` (accepts a correctly signed payment, rejects a
+  tampered signature, rejects a payment id swapped for another order's,
+  rejects a missing signature) and `computeOrderTotals` (sums item lines
+  plus delivery fee, a single item with no delivery fee, rounds to the
+  nearest paisa)
+- Manual (this session): frontend build succeeds; backend boots with the
+  new routes mounted; Playwright-verified `/checkout` and `/orders` redirect
+  a logged-out visitor to `/login`, and `/cart` shows the new "Proceed to
+  Checkout" button, all with no database configured
+- **Not yet done, and can't be done from this session**: an actual Razorpay
+  test payment, and placing a real order end to end — this needs your own
+  free Razorpay test account (`docs/RAZORPAY_SETUP.md`), the same kind of
+  external-account step as Atlas, Google Sign-In, and (optionally) Google
+  Maps before it.
+
+**Pending learning topics (for later phases)**
+- Razorpay webhooks, once the backend is deployed somewhere with a public
+  URL (Phase 13) — closes the gap where a browser closes right after a
+  successful payment but before the redirect-based verification above runs
+- Richer order lifecycle (shipped, out for delivery, delivered) — Phase 9's
+  admin dashboard and Phase 10's delivery dashboard
+
+### Practical task (try this yourself)
+
+1. Follow `docs/RAZORPAY_SETUP.md` to get free test API keys (a few minutes,
+   no KYC) and add them to `backend/.env`.
+2. Add something to your cart, go to `/checkout`, pick an address, and place
+   an order with **Cash on Delivery** — this doesn't need Razorpay at all,
+   so it should work immediately. Confirm the order appears on `/orders`.
+3. Place a second order choosing **Pay by UPI** instead. When Razorpay's
+   widget opens, use the UPI ID `success@razorpay` to simulate a successful
+   payment, and confirm the order shows "Paid".
+4. Place a third order with UPI again, but this time use `failure@razorpay`
+   — confirm the order shows "Payment failed", then use the **Complete
+   payment** button on that order's page and pay with `success@razorpay`
+   this time.
+5. Open `backend/src/services/orderService.js` and find where it calls
+   `verifyOtp`. Try placing an order with an obviously wrong 6-digit code —
+   confirm the order is rejected and nothing was charged.
+
+### Interview / viva questions
+
+1. Why does the backend re-fetch each product's price from the database
+   during checkout instead of trusting the price the cart already shows?
+2. What does Razorpay's payment signature actually prove, and why isn't the
+   frontend's "payment succeeded" callback enough on its own?
+3. Why is the checkout OTP checked *inside* the order-creation function,
+   right before the order is saved, rather than as an earlier separate
+   "verify" step whose result is just trusted later?
+4. What's the difference between Razorpay's test mode and live mode, and
+   why did that distinction matter for being able to build and test this
+   phase at all?
+5. Why does an `Order` document copy each item's title/brand/price and the
+   whole address onto itself, instead of just storing a reference to the
+   `Product` and `Address` documents?
+
+### Completion checklist
+
+- [ ] I placed a real order with Cash on Delivery and saw it on `/orders`.
+- [ ] I placed a real order with UPI, paid with Razorpay's test success UPI
+      ID, and saw the order marked "Paid".
+- [ ] I tried Razorpay's test failure UPI ID and saw the order marked
+      "Payment failed," then successfully retried payment on it.
+- [ ] I understand why editing the cart's data in my browser can't change
+      what I'm actually charged.
+- [ ] I understand, in my own words, what a payment signature proves that a
+      success callback alone doesn't.

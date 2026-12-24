@@ -6,6 +6,8 @@ import productRoutes from "./routes/productRoutes.js";
 import wishlistRoutes from "./routes/wishlistRoutes.js";
 import addressRoutes from "./routes/addressRoutes.js";
 import deliveryRoutes from "./routes/deliveryRoutes.js";
+import checkoutRoutes from "./routes/checkoutRoutes.js";
+import orderRoutes from "./routes/orderRoutes.js";
 
 export function createApp() {
   const app = express();
@@ -19,6 +21,8 @@ export function createApp() {
   app.use("/api/wishlist", wishlistRoutes);
   app.use("/api/addresses", addressRoutes);
   app.use("/api/delivery", deliveryRoutes);
+  app.use("/api/checkout", checkoutRoutes);
+  app.use("/api/orders", orderRoutes);
 
   return app;
 }

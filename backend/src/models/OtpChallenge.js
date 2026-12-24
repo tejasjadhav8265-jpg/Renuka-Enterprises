@@ -17,7 +17,7 @@ const otpChallengeSchema = new mongoose.Schema(
     channel: { type: String, enum: ["email", "mobile"], required: true },
     purpose: {
       type: String,
-      enum: ["verify_email", "verify_mobile"],
+      enum: ["verify_email", "verify_mobile", "checkout_payment"],
       required: true,
     },
     codeHash: { type: String, required: true },

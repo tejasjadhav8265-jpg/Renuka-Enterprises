@@ -156,7 +156,41 @@
       required, the app works fully without it
 
 ## Phase 8 — Checkout, payment-time OTP, UPI/COD
-- [ ] Not started
+- [x] `Order` model — item lines + address snapshotted at order time (not
+      live references, so later edits/price changes never rewrite history),
+      `paymentMethod`/`paymentStatus`/`orderStatus`, Razorpay fields,
+      `otpVerifiedAt`
+- [x] `"checkout_payment"` added to the existing `OtpChallenge` purpose enum
+      — Phase 4's generic `otpService` reused as-is, no new OTP machinery
+- [x] `orderService.js` — pure `computeOrderTotals()`; `createOrder()`
+      re-fetches every item's current price from the database (never trusts
+      the cart's submitted prices), re-verifies the fresh checkout OTP,
+      recomputes the delivery fee via Phase 7's `deliveryService`, then (UPI)
+      creates a Razorpay order or (COD) places the order directly;
+      `verifyPayment()`, `retryPayment()`, `listOrders()`, `getOrder()`
+- [x] `razorpayService.js` — `createRazorpayOrder()`; pure
+      `verifyPaymentSignature()` (HMAC-SHA256, unit-tested with known
+      matching/tampered/swapped signature pairs, no network call)
+- [x] `POST /api/checkout/otp/request`, `POST /api/orders`,
+      `POST /api/orders/:id/verify-payment`,
+      `POST /api/orders/:id/retry-payment`, `GET /api/orders`,
+      `GET /api/orders/:id` (all require login)
+- [x] Frontend: `/checkout` page (address picker, live order summary, send/
+      enter OTP, COD or UPI via Razorpay's real Checkout widget), `/orders`
+      (history list), `/orders/:id` (confirmation + retry-payment for a
+      stuck UPI order), "Proceed to Checkout" on `/cart`
+- [x] 7 new automated unit tests, all passing (50 total)
+- [x] Manual (this session): frontend build succeeds; backend boots with the
+      new routes mounted; Playwright-verified `/checkout` and `/orders`
+      redirect to `/login` when logged out, and `/cart` shows the new
+      checkout button, with no database configured
+- [ ] Live test on your machine: place a real order both ways — Cash on
+      Delivery, and UPI via Razorpay's free test mode (see
+      `docs/RAZORPAY_SETUP.md`, no KYC/card needed)
+- [ ] Optional, later: Razorpay webhooks, once the backend is deployed
+      somewhere with a public URL (Phase 13) — catches the edge case of a
+      browser closing right after a successful payment but before the
+      redirect-based verification runs
 
 ## Phase 9 — Admin dashboard
 - [ ] Not started

@@ -71,6 +71,7 @@ export default function Header() {
                   {!user.active && <Link to="/verify-account">Verify account</Link>}
                   <Link to="/wishlist">Wishlist</Link>
                   <Link to="/addresses">Addresses</Link>
+                  <Link to="/orders">Orders</Link>
                   <span className="site-header__greeting">Hi, {user.name.split(" ")[0]}</span>
                   <button type="button" className="site-header__logout" onClick={logout}>
                     Log out

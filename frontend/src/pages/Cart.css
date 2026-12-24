@@ -55,3 +55,17 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
+
+.cart-page__checkout {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: var(--space-4) 0 0 auto;
+  padding: var(--space-3);
+  background: var(--color-navy);
+  color: var(--color-white);
+  text-align: center;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  text-decoration: none;
+}

@@ -268,6 +268,68 @@ auth methods can share one UI.
   must never reach a browser; every call that might use it
   (`mapsService.js`) runs on the backend.
 
+## 6f. Checkout, payment-time OTP, UPI/COD (Phase 8)
+
+- **An order is priced from the live catalogue at order time, never from
+  what the browser sends.** The cart (`CartContext`, localStorage-only) only
+  ever submits `{productId, quantity}` pairs; `orderService.createOrder()`
+  re-reads each product's current `sellingPrice` from the database and
+  builds the order lines itself. This is the same "never trust a
+  frontend-submitted price" rule noted since Phase 6's cart, now actually
+  enforced at the one place that moves money. Editing localStorage to claim
+  a lower price does nothing — the order is still priced off the real
+  catalogue.
+- **The delivery fee is recomputed too**, via the same
+  `deliveryService.estimateDeliveryForAddress()` Phase 7 built for the
+  cart's estimate — not trusted from whatever number the checkout page
+  displayed a few seconds earlier, in case pricing or the address changed
+  in between.
+- **A fresh OTP is required immediately before every order, COD included** —
+  this is the master prompt's "payment-time OTP re-verification"
+  requirement. It reuses Phase 4's `otpService` entirely (a new `purpose:
+  "checkout_payment"` on the existing `OtpChallenge` model is the only
+  change needed there — another payoff of building that service generically
+  instead of hardcoding it to registration). The code is checked inside
+  `createOrder()` itself, right before the order document is written, not
+  at some earlier "verified" step — a stale "already verified once this
+  session" flag would defeat the point of asking again.
+- **UPI payments go through Razorpay** (test mode — see
+  `docs/RAZORPAY_SETUP.md`), using the pattern Razorpay's own docs
+  recommend for a web checkout:
+  1. Backend creates a Razorpay order (`razorpayService.createRazorpayOrder()`)
+     for the exact total `orderService` just computed — Razorpay never sees
+     or trusts a client-supplied amount either.
+  2. Frontend opens Razorpay's official Checkout widget
+     (`checkout.razorpay.com/v1/checkout.js` — there's no npm package for
+     this part; it only exists as a hosted script) with that order id.
+  3. On completion, Razorpay hands the frontend a payment id, order id, and
+     **signature**. The frontend relays all three to
+     `POST /api/orders/:id/verify-payment`.
+  4. The backend recomputes that signature itself
+     (`razorpayService.verifyPaymentSignature()` — a pure HMAC-SHA256 check,
+     unit-tested with known good/bad/tampered signature pairs, no network
+     call) and only marks the order "paid" if it matches. **This step is
+     what actually proves payment happened** — a browser calling "it
+     succeeded!" proves nothing on its own, since any client-side callback
+     can be faked; only someone holding the account's secret key (Razorpay,
+     and this backend) can produce a signature that matches.
+- **A pending UPI order can be resumed** (`retryPayment()` /
+  `POST /api/orders/:id/retry-payment`) if the customer closes the widget
+  before paying, or a payment attempt fails — reopens a fresh Razorpay order
+  for the same total rather than forcing a whole new checkout.
+- **Known gap, deliberately deferred**: Razorpay also supports **webhooks**
+  (a server-to-server notification Razorpay sends on payment events), which
+  catch the edge case of a customer's browser closing right after a
+  successful payment but before the redirect-based verification above runs.
+  Webhooks need a publicly reachable HTTPS URL, which a local dev setup
+  doesn't have — this is revisited once Phase 13 deploys the backend
+  somewhere public.
+- **Order status is deliberately minimal for now**: `paymentStatus`
+  (pending/paid/failed) and `orderStatus` (placed/cancelled) are all Phase 8
+  needs. Richer lifecycle tracking (shipped, out for delivery, delivered)
+  belongs to Phase 9's admin dashboard and Phase 10's delivery dashboard,
+  which actually act on those states.
+
 Both `backend/` and `frontend/` have a `.env.example` file. This lists **every**
 variable the whole 13-phase project will eventually need (database URL, JWT secret,
 Google OAuth keys, Cloudinary keys, email/SMS provider keys, payment gateway keys,
@@ -277,9 +339,11 @@ committed to Git so anyone (including future-you) knows what to configure; the r
 
 ## 7. What's deliberately *not* built yet
 
-As of Phase 7: no checkout/payments, no order placement (an address can be
-saved and a delivery fee estimated, but nothing can be bought yet), no
-admin/delivery dashboards, no product photos. Building these now — before
+As of Phase 8: no admin dashboard (so the owner still edits product prices
+only via the API, not a UI — same gap noted since Phase 5), no
+delivery-person dashboard (so a placed order has nowhere for delivery staff
+to see it or update its status), no product photos, no payment webhooks
+(see §6f). Building these now — before
 the foundations are explained and tested — would violate the "no
 uncontrolled, all-at-once generation" instruction and would leave you with
 code you don't understand. Each phase in [`ROADMAP.md`](ROADMAP.md) adds
