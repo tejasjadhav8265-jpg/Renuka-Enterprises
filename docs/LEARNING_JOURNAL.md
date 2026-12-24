@@ -674,14 +674,28 @@ phases. Add to this at the end of each phase — don't rewrite history.
 
 **Concepts covered**
 - **Geocoding**: turning a human-readable address ("532, Sarda Cir, ...
-  422001") into a precise latitude/longitude via Google's Geocoding API —
-  this is what actually makes a distance calculation possible at all; two
-  text addresses can't be compared directly, but two coordinate pairs can.
+  422001") into a precise latitude/longitude — this is what actually makes
+  a distance calculation possible at all; two text addresses can't be
+  compared directly, but two coordinate pairs can.
+- **Provider abstraction for an external service that costs money**: you
+  were asked up front whether to use free OpenStreetMap geocoding + a
+  straight-line distance estimate, or real Google Maps driving distance —
+  and partway through actually setting up Google Cloud billing, changed
+  your mind and asked for the free option instead. Because `mapsService.js`
+  was already designed as a swappable provider (same pattern as Phase 4's
+  `EMAIL_PROVIDER`/`SMS_PROVIDER`), switching the default to `osm` meant
+  adding one new provider file — nothing in `addressService.js` or
+  `deliveryService.js` had to change at all. That's the actual payoff of
+  this pattern: a decision made mid-project doesn't require a rewrite.
+- **The haversine formula**: the standard way to calculate straight-line
+  distance between two points on a sphere (Earth), given their latitude/
+  longitude. It has no idea about roads, rivers, or one-way streets — which
+  is why `osmProvider.js` multiplies the result by a `ROAD_DISTANCE_FACTOR`
+  (a rough correction, not a precise one) to approximate real road distance.
 - Why the address's *text* and its *coordinates* are both stored, and why
   re-geocoding only happens when the text fields actually change (not on
-  every save) — geocoding is a billed API call, so `updateAddress()`
-  compares old vs. new text first and skips the call entirely if nothing
-  address-relevant changed.
+  every save) — `updateAddress()` compares old vs. new text first and skips
+  the geocoding call entirely if nothing address-relevant changed.
 - Why driving distance is calculated **live, on each estimate request**,
   instead of once and cached on the address: the *distance* between two
   fixed points never changes, but the owner's per-km rate might — caching
@@ -691,20 +705,21 @@ phases. Add to this at the end of each phase — don't rewrite history.
   lookup* (a real external API call) — three concerns that could easily
   have been tangled into one function, but are each independently testable
   and independently changeable this way.
-- Why a server-side API key (this phase's Google Maps key) is architecturally
-  different from a client-side one (Phase 4's Google OAuth Client ID): one
-  is billing-enabled and must never leave the backend; the other is public
-  by design and ships in the browser bundle. Same "Google API key" concept,
-  very different trust level.
+- Respecting a free public service's usage policy (OpenStreetMap's
+  Nominatim asks for a descriptive `User-Agent` header and no heavy/bulk
+  use) rather than treating "free" as "no rules."
 
 **Technologies touched**
-- Google Geocoding API, Google Routes API (`computeRoutes`) — both called
-  with plain `fetch()`, no SDK needed.
+- OpenStreetMap's Nominatim API (free geocoding, no key) — the default.
+- Google Geocoding API + Google Routes API (`computeRoutes`) — available as
+  an opt-in upgrade, not used by default.
 
 **Files created**
 - `backend/src/models/Address.js`
-- `backend/src/services/mapsService.js` (+ no test — it's all network calls,
-  nothing pure to unit-test without hitting the real API)
+- `backend/src/services/mapsService.js` — thin dispatcher, picks a provider
+  by `MAPS_PROVIDER`
+- `backend/src/services/maps/mapsErrors.js`, `osmProvider.js` (+ test),
+  `googleProvider.js`
 - `backend/src/services/addressService.js` (+ test), `deliveryService.js` (+ test)
 - `backend/src/controllers/addressController.js`, `deliveryController.js`
 - `backend/src/routes/addressRoutes.js`, `deliveryRoutes.js`
@@ -712,7 +727,7 @@ phases. Add to this at the end of each phase — don't rewrite history.
 - `frontend/src/services/addressApi.js`, `deliveryApi.js`
 - `frontend/src/pages/Addresses.jsx` (+ CSS)
 - `frontend/src/components/DeliveryEstimate.jsx` (+ CSS) — embedded in `/cart`
-- `docs/GOOGLE_MAPS_SETUP.md`
+- `docs/GOOGLE_MAPS_SETUP.md` (now documents the *optional* upgrade path)
 
 **APIs implemented**
 - `GET/POST /api/addresses`, `PATCH/DELETE /api/addresses/:id`,
@@ -720,20 +735,22 @@ phases. Add to this at the end of each phase — don't rewrite history.
 - `POST /api/delivery/estimate` (requires login)
 
 **Tests completed**
-- 10 new automated unit tests (`node --test`), all passing — 41 total:
+- 12 new automated unit tests (`node --test`), all passing — 43 total:
   `isValidPincode`/`validateAddressInput` (valid address, missing line1,
-  invalid PIN) and `calculateDeliveryFee` (within free radius, beyond free
-  radius, beyond max service radius, exactly at the max radius)
+  invalid PIN), `calculateDeliveryFee` (within free radius, beyond free
+  radius, beyond max service radius, exactly at the max radius), and
+  `haversineDistanceKm` (same point → 0, a known real-world distance falls
+  in a plausible range)
 - Manual (this session): frontend build succeeds; backend boots with the
   new routes mounted; Playwright-verified `/addresses` redirects a
   logged-out visitor to `/login`, and the cart's delivery-estimate panel
-  shows the right prompts ("log in" when logged out) with no database or
-  Maps API key configured
-- **Not yet done, and can't be done from this session**: anything that
-  actually calls Google's Geocoding/Routes APIs — that needs your own
-  Google Cloud billing account and API key (see
-  `docs/GOOGLE_MAPS_SETUP.md`), the same "needs an account only you can
-  create" situation as MongoDB Atlas (Phase 3) and Google Sign-In (Phase 4)
+  shows the right prompts ("log in" when logged out) with no database
+  configured
+- **Not yet done, and can't be done from this session**: the actual
+  Nominatim network call — this sandboxed session's own network doesn't
+  allow that host, the same kind of restriction that blocked testing a
+  real in-memory MongoDB back in Phase 6. This needs your machine, which
+  has no such restriction.
 
 **Pending learning topics (for later phases)**
 - Using the delivery estimate at actual checkout time (Phase 8) — the fee
@@ -744,43 +761,47 @@ phases. Add to this at the end of each phase — don't rewrite history.
 
 ### Practical task (try this yourself)
 
-1. Follow `docs/GOOGLE_MAPS_SETUP.md` to set up billing and get a Google
-   Maps API key, then run `node src/scripts/geocodeShopAddress.js` in
-   `backend/` and update your `.env` with the real shop coordinates it
-   prints.
-2. Log in, go to `/addresses`, and add your own real address. If it's
+1. Log in, go to `/addresses`, and add your own real address. If it's
    typed correctly, it should save without error — that "no error" is the
-   geocoding step quietly succeeding in the background.
-3. Edit that same address but only change its label (not the street/city/
+   Nominatim geocoding step quietly succeeding in the background.
+2. Edit that same address but only change its label (not the street/city/
    PIN) — then check your backend's terminal log. You should *not* see a
-   new geocoding API call, because `addressService.js` only re-geocodes
-   when the address text itself changes.
-4. Go to `/cart` with something in it, pick your address, and click
-   "Estimate delivery". Compare the distance it shows to what Google Maps
-   itself says driving from the shop's address to yours — they should be
-   close.
-5. Temporarily edit `DELIVERY_MAX_SERVICE_KM` in `.env` to something small
+   new geocoding call, because `addressService.js` only re-geocodes when
+   the address text itself changes.
+3. Go to `/cart` with something in it, pick your address, and click
+   "Estimate delivery". Compare the distance it shows to what an online
+   map says driving from the shop's address to yours — it'll be a bit
+   different (this is a straight-line estimate, not a real route), but in
+   the right ballpark.
+4. Temporarily edit `DELIVERY_MAX_SERVICE_KM` in `.env` to something small
    like `1`, restart the backend, and estimate delivery to your address
    again — you should now see the "outside our delivery area" message
    instead of a fee. Put the value back afterward.
+5. Open `backend/src/services/maps/osmProvider.js` and find where
+   `ROAD_DISTANCE_FACTOR` is used — try changing it in `.env` to `1.0` (no
+   correction at all) and compare the distance shown before and after.
 
 ### Interview / viva questions
 
-1. What's the difference between what Geocoding API does and what Routes
-   API does? Why does this app need both?
-2. Why does `updateAddress()` only re-geocode when the address text
+1. What problem does geocoding solve that makes a distance calculation
+   possible at all?
+2. The `osm` provider's distance is a straight line times a correction
+   factor, not a real route. What real-world situation would make this
+   estimate badly wrong?
+3. `mapsService.js` exposes the exact same two functions regardless of
+   which provider is active. Why does that matter for the rest of the app?
+4. Why does `updateAddress()` only re-geocode when the address text
    changes, not on every save?
-3. Why is the Google Maps API key kept strictly on the backend, while the
-   Phase 4 Google OAuth Client ID is fine to ship to the browser?
-4. The delivery fee formula lives in a small pure function
+5. The delivery fee formula lives in a small pure function
    (`calculateDeliveryFee`) completely separate from the code that fetches
-   the real distance. Why is that split useful, beyond just "cleaner code"?
+   the distance. Why is that split useful, beyond just "cleaner code"?
 
 ### Completion checklist
 
-- [ ] I set up Google Cloud billing and got a working Maps API key.
-- [ ] I ran `geocodeShopAddress.js` and updated my shop's real coordinates.
-- [ ] I saved a real address and got a real driving-distance delivery
-      estimate for it.
+- [ ] I saved a real address and it geocoded successfully with no errors.
+- [ ] I got a delivery estimate for my own address and it was in a
+      plausible range.
 - [ ] I understand why a far-away address shows "outside our delivery
       area" instead of just a very large fee.
+- [ ] I understand why the straight-line estimate can differ from a real
+      driving distance, and in which situations the gap would be bigger.

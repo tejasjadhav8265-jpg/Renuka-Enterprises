@@ -122,11 +122,16 @@
       wishlist page), compared two batteries side by side.
 
 ## Phase 7 — Address management & delivery pricing
-- [x] `Address` model + `addressService.js` (validate, geocode via Google,
-      CRUD, set-default) + `GET/POST/PATCH/DELETE /api/addresses` and
+- [x] `Address` model + `addressService.js` (validate, geocode, CRUD,
+      set-default) + `GET/POST/PATCH/DELETE /api/addresses` and
       `POST /api/addresses/:id/set-default` (all require login)
-- [x] `mapsService.js` — Google Geocoding API (address → lat/lng) and
-      Routes API (lat/lng pair → real driving distance/time)
+- [x] `mapsService.js` — swappable provider (`MAPS_PROVIDER`), same pattern
+      as `EMAIL_PROVIDER`/`SMS_PROVIDER`:
+      - `osm` (default, free, no account): OpenStreetMap Nominatim geocoding
+        + straight-line distance estimate (`haversineDistanceKm()`, pure,
+        unit-tested) with a road-distance correction factor
+      - `google` (opt-in, needs billing): real driving distance/time via
+        Google's Geocoding + Routes APIs — see `docs/GOOGLE_MAPS_SETUP.md`
 - [x] `deliveryService.js` — pure `calculateDeliveryFee()` (base fee + per-km
       rate beyond a free radius, hard cutoff beyond a max service radius)
       + `estimateDeliveryForAddress()` wiring it to a saved address and the
@@ -135,19 +140,22 @@
       coordinates rather than guessing them
 - [x] Frontend: `/addresses` page (add/edit/delete/set-default), a
       delivery-estimate panel on `/cart` (address picker + estimate button)
-- [x] 10 new automated unit tests, all passing (41 total)
+- [x] 12 new automated unit tests, all passing (43 total)
 - [x] Manual (this session): frontend build succeeds; backend boots with
       the new routes mounted; Playwright-verified `/addresses` redirects to
       `/login` when logged out and the cart's delivery-estimate panel shows
-      the correct "log in" / "add an address" prompts with no database or
-      Maps API key configured
-- [ ] **Blocked on you**: a Google Cloud billing account + Maps API key
-      (Geocoding API + Routes API enabled) — see
-      `docs/GOOGLE_MAPS_SETUP.md`. Nothing in this phase can be live-tested
-      with real addresses until that's done.
-- [ ] Live test on your machine once the key is set up: save a real
-      address, see it geocode successfully, and get a real driving-distance
-      delivery estimate for it
+      the correct "log in" / "add an address" prompts with no database
+      configured
+- [ ] Live test on your machine: save a real address with the default
+      (free) `osm` provider, see it geocode successfully, and get a
+      delivery estimate for it — this cloud session can't reach
+      Nominatim's service to test the real network call itself (same
+      network restriction that's applied all session), so this needs your
+      machine
+- [ ] Optional, later: switch to `MAPS_PROVIDER=google` for real
+      driving-distance accuracy once/if you're comfortable with a Google
+      Cloud billing account (see `docs/GOOGLE_MAPS_SETUP.md`) — not
+      required, the app works fully without it
 
 ## Phase 8 — Checkout, payment-time OTP, UPI/COD
 - [ ] Not started

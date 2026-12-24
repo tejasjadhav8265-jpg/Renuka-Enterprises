@@ -14,7 +14,7 @@ limits) as subject to change.
 | Cloudinary (or similar) | Product image storage/CDN | 5 | Free tier (~25GB storage/bandwidth) covers a small catalogue; paid tiers scale from there |
 | Email provider (e.g. Resend, SendGrid) | OTP emails, order confirmations | 4 | Free tiers typically cover a few hundred to a few thousand emails/month |
 | SMS/OTP provider (e.g. MSG91, Twilio) | Mobile OTP | 4 | Pay-per-SMS; roughly ₹0.15–0.25 per SMS in India, no meaningful free tier. **Also requires a one-time DLT template registration — see note below.** |
-| Google Maps Routes API | Delivery distance calculation | 7 | Pay-per-request after Google's monthly free credit; usage-based |
+| Google Maps Routes API (optional) | Delivery distance calculation | 7 | **Not used by default** — default is free (OpenStreetMap Nominatim + straight-line estimate, no account needed). Only if you opt in: pay-per-request after Google's monthly free credit; usage-based, and requires a billing account (card on file) |
 | Razorpay or Cashfree | UPI payment processing | 8 | Typically ~2% per transaction; requires business KYC and bank settlement setup |
 | Domain name | Branding, professional email | 2–13 | Roughly ₹800–1500/year for a `.com` or `.in` domain |
 | Google OAuth (Sign-In) | "Continue with Google" | 4 | Free |

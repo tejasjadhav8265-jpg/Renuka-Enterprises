@@ -1,20 +1,31 @@
-# Setting Up Google Maps (Phase 7)
+# Setting Up Google Maps (Phase 7) — Optional
 
-> **Status: code complete, not yet tested.** Like MongoDB Atlas (Phase 3) and
-> Google Sign-In (Phase 4), this needs an account only you can create — this
-> cloud session has built and unit-tested everything it can without one.
+> **This is optional, not required.** By default this app uses `osmProvider`
+> — free, no account, no card, no setup — for both geocoding and distance
+> estimation. This doc is for later, if you ever want to switch to real
+> Google-powered driving distance/time instead of the straight-line estimate.
+> Everything below requires an account and a card on file, same situation as
+> MongoDB Atlas (Phase 3) and Google Sign-In (Phase 4) needing accounts only
+> you can create.
 
-## Why this needs a credit card, unlike Phase 4's Google Sign-In
+## Why Google Maps needs a credit card, unlike Phase 4's Google Sign-In
 
 Phase 4's Google Sign-In button is completely free, no card required.
 **Google Maps is different: Google requires a billing account (a card on
 file) before it will issue you a Maps API key at all**, even though every
 new account also gets a recurring monthly free credit that comfortably
 covers a small business's usage. You will not be charged unless your usage
-goes past that free credit — but the card has to be there first. If you'd
-rather not add a card right now, say so and we can switch this phase to a
-free, no-setup approximation instead (straight-line distance) and wire in
-the real thing later.
+goes past that free credit — but the card has to be there first. This is
+exactly why this app defaults to the free `osmProvider` instead.
+
+## What you get by switching to Google (and what you give up by not switching)
+
+`osmProvider` (the default) estimates distance as a straight line between
+two points, stretched by a fixed factor to roughly approximate real roads —
+it has no idea about actual streets, one-ways, or traffic. `googleProvider`
+calculates the real driving route. For a small town/city business the
+difference is usually small, but it grows for addresses separated by rivers,
+highways, or indirect roads.
 
 ## What you're creating, in plain terms
 
@@ -47,7 +58,8 @@ the real thing later.
      ever called from your own backend server, not a browser, so IP/referrer
      restrictions matter more once you deploy — a note for Phase 13).
    - Save.
-6. Paste the key into `backend/.env` → `GOOGLE_MAPS_API_KEY=`.
+6. In `backend/.env`, set `MAPS_PROVIDER=google` and paste the key into
+   `GOOGLE_MAPS_API_KEY=`.
 7. Restart the backend (`npm run dev` in `backend/`) so it picks up the key.
 8. Run the shop-geocoding script to get your shop's precise coordinates
    (replacing the placeholder values already in `.env`):

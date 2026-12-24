@@ -1,86 +1,34 @@
-export class MapsError extends Error {
-  constructor(message, statusCode = 400) {
-    super(message);
-    this.name = "MapsError";
-    this.statusCode = statusCode;
-  }
-}
+import { MapsError } from "./maps/mapsErrors.js";
+import * as osmProvider from "./maps/osmProvider.js";
+import * as googleProvider from "./maps/googleProvider.js";
 
-function requireApiKey() {
-  const key = process.env.GOOGLE_MAPS_API_KEY;
-  if (!key) {
-    throw new MapsError(
-      "Delivery distance calculation isn't configured yet (GOOGLE_MAPS_API_KEY is unset).",
-      503
-    );
-  }
-  return key;
-}
+export { MapsError };
 
 /**
- * Turns a free-text address into coordinates via Google's Geocoding API.
- * Thrown on anything but a clean single match — a vague or unrecognized
- * address should surface as "please check this address," not silently
- * geocode to the wrong place.
+ * Two interchangeable ways to turn an address into coordinates and a
+ * distance, both exposing the same geocodeAddress()/computeDrivingDistance()
+ * shape — picked by MAPS_PROVIDER, same pattern as EMAIL_PROVIDER/
+ * SMS_PROVIDER in notificationService.js. "osm" (default) is free and needs
+ * no setup; "google" is more accurate but needs a billed API key.
  */
-export async function geocodeAddress(addressText) {
-  const key = requireApiKey();
-  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(addressText)}&key=${key}`;
+const providers = {
+  osm: osmProvider,
+  google: googleProvider,
+};
 
-  let data;
-  try {
-    const response = await fetch(url);
-    data = await response.json();
-  } catch {
-    throw new MapsError("Could not reach the map service. Try again shortly.", 502);
+function getProvider() {
+  const name = process.env.MAPS_PROVIDER || "osm";
+  const provider = providers[name];
+  if (!provider) {
+    throw new MapsError(`Unknown MAPS_PROVIDER "${name}". Valid options: ${Object.keys(providers).join(", ")}.`, 500);
   }
-
-  if (data.status !== "OK" || !data.results?.length) {
-    throw new MapsError(
-      "Could not verify this address. Please check it for typos and try again.",
-      422
-    );
-  }
-
-  const { lat, lng } = data.results[0].geometry.location;
-  return { lat, lng };
+  return provider;
 }
 
-/**
- * Real driving distance/time between two points via Google's Routes API
- * (the current recommended service — Distance Matrix API is the older,
- * being-superseded equivalent). Returns distance in km and duration in
- * whole minutes, rounded for display rather than false precision.
- */
-export async function computeDrivingDistance(origin, destination) {
-  const key = requireApiKey();
+export function geocodeAddress(addressText) {
+  return getProvider().geocodeAddress(addressText);
+}
 
-  let response;
-  try {
-    response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": "routes.duration,routes.distanceMeters",
-      },
-      body: JSON.stringify({
-        origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
-        destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
-        travelMode: "DRIVE",
-      }),
-    });
-  } catch {
-    throw new MapsError("Could not reach the map service. Try again shortly.", 502);
-  }
-
-  const data = await response.json();
-  const route = data.routes?.[0];
-  if (!response.ok || !route) {
-    throw new MapsError("Could not calculate a driving route to this address.", 502);
-  }
-
-  const distanceKm = route.distanceMeters / 1000;
-  const durationMinutes = Math.round(parseInt(route.duration, 10) / 60);
-  return { distanceKm, durationMinutes };
+export function computeDrivingDistance(origin, destination) {
+  return getProvider().computeDrivingDistance(origin, destination);
 }

@@ -219,30 +219,45 @@ auth methods can share one UI.
 
 - **Addresses store text *and* coordinates.** When you save an address, the
   backend geocodes it (turns "532, Sarda Cir, ... 422001" into a precise
-  latitude/longitude) via Google's Geocoding API and stores both — the text
-  for display, the coordinates for actually calculating a distance. If
-  geocoding fails (a typo, an address Google can't find), saving the address
-  fails too, with a message asking you to check it — storing an unverifiable
-  address would make every later delivery estimate for it meaningless.
-- **Distance is calculated live, not cached**, via Google's Routes API
-  (the current recommended service for "distance and time between two
-  points," superseding the older Distance Matrix API) — a per-km rate could
-  change, so a stale cached distance is fine but a stale cached *fee* isn't.
-- **The fee formula is deliberately simple and separate from the distance
-  calculation**: `baseFee + max(0, distanceKm - freeKm) * perKmFee`, with a
-  hard cutoff (`maxServiceKm`) beyond which delivery isn't offered at all —
-  this is `calculateDeliveryFee()` in `deliveryService.js`, a small pure
-  function with no DB/network access, so it's unit-tested directly with
-  plain numbers rather than needing a real address or a live API call.
+  latitude/longitude) and stores both — the text for display, the
+  coordinates for actually calculating a distance. If geocoding fails (a
+  typo, an address that can't be found), saving the address fails too, with
+  a message asking you to check it — storing an unverifiable address would
+  make every later delivery estimate for it meaningless.
+- **Distance calculation is a swappable provider**, same pattern as Phase
+  4's `EMAIL_PROVIDER`/`SMS_PROVIDER`: `mapsService.js` picks an
+  implementation based on `MAPS_PROVIDER`, and the rest of the app
+  (`addressService.js`, `deliveryService.js`) never knows which.
+  - **`osm` (the default)** — free, no account, no API key. Geocoding via
+    OpenStreetMap's Nominatim service; distance as a straight-line
+    ("as the crow flies") calculation stretched by a fixed road-distance
+    correction factor, since there's no real road-routing data to work
+    from. Good enough for a small local business, not traffic-aware.
+  - **`google` (opt-in)** — real driving distance/time via Google's
+    Geocoding API and Routes API. More accurate, but needs a Google Cloud
+    billing account (a card on file) — see `docs/GOOGLE_MAPS_SETUP.md`.
+  - The underlying straight-line math (`haversineDistanceKm()`) is a small
+    pure function, so it's unit-tested directly with known coordinate pairs
+    rather than needing a live network call.
+- **Distance is calculated live, not cached** — a per-km rate could change,
+  so a stale cached distance is fine but a stale cached *fee* isn't.
+- **The fee formula is deliberately simple and separate from both the
+  distance calculation and the pricing numbers**: `baseFee + max(0,
+  distanceKm - freeKm) * perKmFee`, with a hard cutoff (`maxServiceKm`)
+  beyond which delivery isn't offered at all — this is
+  `calculateDeliveryFee()` in `deliveryService.js`, a small pure function
+  with no DB/network access, so it's unit-tested directly with plain
+  numbers.
 - **The pricing numbers themselves (`DELIVERY_BASE_FEE`, etc.) are
   placeholders**, not researched figures — same spirit as Phase 5's
   `sellingPrice` being left to the owner rather than invented. They live in
   `.env` for now and move to the admin-editable `BusinessSettings` model in
   Phase 9.
-- **The Maps API key is server-side only.** Unlike Phase 4's Google OAuth
-  Client ID (which is public by design — it ships in the frontend bundle),
-  this key is billing-enabled and must never reach a browser; every call
-  that uses it (`mapsService.js`) runs on the backend.
+- **A billed API key, if you ever add one, is server-side only.** Unlike
+  Phase 4's Google OAuth Client ID (which is public by design — it ships in
+  the frontend bundle), `GOOGLE_MAPS_API_KEY` would be billing-enabled and
+  must never reach a browser; every call that might use it
+  (`mapsService.js`) runs on the backend.
 
 Both `backend/` and `frontend/` have a `.env.example` file. This lists **every**
 variable the whole 13-phase project will eventually need (database URL, JWT secret,
