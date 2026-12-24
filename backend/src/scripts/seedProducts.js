@@ -18,15 +18,16 @@ async function seed() {
   let updated = 0;
 
   for (const entry of productSeedData) {
-    const result = await Product.findOneAndUpdate(
+    const existed = await Product.exists({ brand: entry.brand, modelName: entry.modelName });
+    await Product.findOneAndUpdate(
       { brand: entry.brand, modelName: entry.modelName },
       { $set: entry },
-      { upsert: true, new: true, rawResult: true }
+      { upsert: true }
     );
-    if (result.lastErrorObject?.upserted) {
-      created += 1;
-    } else {
+    if (existed) {
       updated += 1;
+    } else {
+      created += 1;
     }
   }
 
