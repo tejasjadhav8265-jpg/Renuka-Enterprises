@@ -34,26 +34,36 @@ export default function GoogleSignInButton({ onSuccess }) {
     if (!clientId) return;
     let cancelled = false;
 
+    function render() {
+      if (cancelled || !window.google || !buttonRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async (response) => {
+          try {
+            const user = await loginWithGoogle(response.credential);
+            onSuccess?.(user);
+          } catch (err) {
+            setError(err.message);
+          }
+        },
+      });
+      buttonRef.current.innerHTML = ""; // clear a stale render from a previous mount
+      window.google.accounts.id.renderButton(buttonRef.current, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        width: 360,
+      });
+    }
+
     loadGsiScript()
       .then(() => {
-        if (cancelled || !window.google || !buttonRef.current) return;
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: async (response) => {
-            try {
-              const user = await loginWithGoogle(response.credential);
-              onSuccess?.(user);
-            } catch (err) {
-              setError(err.message);
-            }
-          },
-        });
-        window.google.accounts.id.renderButton(buttonRef.current, {
-          type: "standard",
-          theme: "outline",
-          size: "large",
-          width: 360,
-        });
+        // Navigating here via client-side routing (no full page load) can
+        // leave the container not quite laid out yet when this fires —
+        // deferring one tick gives the browser a moment to finish
+        // attaching/painting the DOM node first, which a full page
+        // reload otherwise does "for free" by the time scripts run.
+        setTimeout(render, 0);
       })
       .catch((err) => setError(err.message));
 
