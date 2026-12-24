@@ -42,6 +42,12 @@
   margin-bottom: var(--space-2);
 }
 
+.address-card__approx {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-style: italic;
+}
+
 .address-card__badge {
   background: var(--color-green);
   color: var(--color-white);

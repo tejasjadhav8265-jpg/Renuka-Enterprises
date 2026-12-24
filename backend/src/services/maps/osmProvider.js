@@ -7,15 +7,15 @@ import { MapsError } from "./mapsErrors.js";
  * alternative once you're ready to add a Google Maps API key.
  */
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
- * Geocoding via OpenStreetMap's free Nominatim service
- * (https://nominatim.openstreetmap.org). Its usage policy requires a
- * descriptive User-Agent and asks that callers stay under ~1 request/second
- * — both naturally satisfied here, since addresses are only geocoded one
- * at a time when a customer saves one, not in bulk.
+ * One lookup against OpenStreetMap's free Nominatim service
+ * (https://nominatim.openstreetmap.org). Returns null (not an error) when
+ * nothing matches, so callers can try a less specific query next.
  */
-export async function geocodeAddress(addressText) {
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(addressText)}`;
+async function queryNominatim(text) {
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(text)}`;
 
   let results;
   try {
@@ -27,14 +27,54 @@ export async function geocodeAddress(addressText) {
     throw new MapsError("Could not reach the map service. Try again shortly.", 502);
   }
 
-  if (!Array.isArray(results) || results.length === 0) {
-    throw new MapsError(
-      "Could not verify this address. Please check it for typos and try again.",
-      422
-    );
+  if (!Array.isArray(results) || results.length === 0) return null;
+  return { lat: Number(results[0].lat), lng: Number(results[0].lon) };
+}
+
+/**
+ * Real Indian addresses often name an informal locality/society (an
+ * address's line1 or line2) that simply isn't in OpenStreetMap's data —
+ * and combining an unrecognized locality with a recognized one in a single
+ * free-text query can make Nominatim fail to match either. Rather than
+ * rejecting a perfectly real address outright, this tries progressively
+ * less specific versions of it, falling back toward city/PIN-code level —
+ * and is honest about it via `precision`, rather than silently pretending
+ * a city-level match is as precise as a street-level one.
+ *
+ * Nominatim's usage policy asks for roughly 1 request/second, so attempts
+ * are spaced out rather than fired back-to-back.
+ */
+export async function geocodeAddress({ line1, line2, city, state, pincode }) {
+  const country = "India";
+  // Order matters, and was tuned against real failures, not guessed: the
+  // full address with every field is tried first, but a shorter "line1,
+  // city" or "line2, city" query often succeeds where the full address
+  // doesn't — Nominatim's free-text parser can choke on a long chain of
+  // components built around a locality name it doesn't recognize, even
+  // when that same locality resolves fine on its own alongside just the
+  // city name.
+  const candidates = [
+    { text: [line1, line2, city, state, pincode, country].filter(Boolean).join(", "), precision: "precise" },
+    { text: [line1, city].filter(Boolean).join(", "), precision: "precise" },
+    { text: [line2, city].filter(Boolean).join(", "), precision: "precise" },
+    { text: [city, state, pincode, country].filter(Boolean).join(", "), precision: "approximate" },
+  ];
+
+  const tried = new Set();
+  for (const candidate of candidates) {
+    if (tried.has(candidate.text)) continue;
+    tried.add(candidate.text);
+
+    if (tried.size > 1) await sleep(1100);
+
+    const match = await queryNominatim(candidate.text);
+    if (match) return { ...match, precision: candidate.precision };
   }
 
-  return { lat: Number(results[0].lat), lng: Number(results[0].lon) };
+  throw new MapsError(
+    "Could not verify this address. Please check it for typos and try again.",
+    422
+  );
 }
 
 const EARTH_RADIUS_KM = 6371;

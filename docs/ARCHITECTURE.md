@@ -233,6 +233,15 @@ auth methods can share one UI.
     ("as the crow flies") calculation stretched by a fixed road-distance
     correction factor, since there's no real road-routing data to work
     from. Good enough for a small local business, not traffic-aware.
+    - **Real-world finding, not a guess**: a genuine address with two
+      informal locality names ("Dhruv Nagar", "Gangapur Shivar" — common in
+      Indian addresses, and often not in OpenStreetMap's data at all)
+      failed to geocode as one combined query, even though each name
+      resolves fine on its own alongside the city. `osmProvider.js` now
+      tries several progressively shorter versions of the address before
+      giving up, and tags the result `precision: "precise"` or
+      `"approximate"` depending on which one matched — shown to the owner
+      on `/addresses` rather than silently presented as exact when it isn't.
   - **`google` (opt-in)** — real driving distance/time via Google's
     Geocoding API and Routes API. More accurate, but needs a Google Cloud
     billing account (a card on file) — see `docs/GOOGLE_MAPS_SETUP.md`.

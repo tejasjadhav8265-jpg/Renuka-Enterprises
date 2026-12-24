@@ -708,6 +708,17 @@ phases. Add to this at the end of each phase — don't rewrite history.
 - Respecting a free public service's usage policy (OpenStreetMap's
   Nominatim asks for a descriptive `User-Agent` header and no heavy/bulk
   use) rather than treating "free" as "no rules."
+- **A real failure, found by actually testing with a real address, not
+  invented for the sake of a lesson**: your own address ("Dhruv Nagar,
+  Gangapur Shivar, Nashik...") failed to geocode on the first try. Debugging
+  it for real (not guessing) showed free-text geocoders can choke on a
+  long address built around a locality name they don't recognize, even
+  though a *shorter* version of the exact same address resolves fine.
+  Rather than simply rejecting a perfectly real address, `osmProvider.js`
+  now retries with progressively shorter versions of it — and is honest
+  that a fallback match is less precise (`locationPrecision: "approximate"`
+  on the `Address` model, shown on `/addresses`) rather than pretending a
+  city-level guess is as exact as a street-level one.
 
 **Technologies touched**
 - OpenStreetMap's Nominatim API (free geocoding, no key) — the default.

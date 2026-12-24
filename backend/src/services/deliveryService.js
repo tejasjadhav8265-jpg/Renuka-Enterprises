@@ -1,5 +1,5 @@
 import { Address } from "../models/Address.js";
-import { geocodeAddress, computeDrivingDistance } from "./mapsService.js";
+import { computeDrivingDistance } from "./mapsService.js";
 
 export class DeliveryError extends Error {
   constructor(message, statusCode = 400) {
@@ -73,5 +73,3 @@ export async function estimateDeliveryForAddress(userId, addressId) {
   };
 }
 
-// Re-exported so addressService can geocode without importing mapsService directly.
-export { geocodeAddress };

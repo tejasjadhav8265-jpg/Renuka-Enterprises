@@ -20,10 +20,13 @@ function requireApiKey() {
  * Turns a free-text address into coordinates via Google's Geocoding API.
  * Thrown on anything but a clean single match — a vague or unrecognized
  * address should surface as "please check this address," not silently
- * geocode to the wrong place.
+ * geocode to the wrong place. Google's geocoder handles messy, informal
+ * Indian addresses well enough on its own that it doesn't need
+ * osmProvider's query-simplifying fallback chain.
  */
-export async function geocodeAddress(addressText) {
+export async function geocodeAddress({ line1, line2, city, state, pincode }) {
   const key = requireApiKey();
+  const addressText = [line1, line2, city, state, pincode, "India"].filter(Boolean).join(", ");
   const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(addressText)}&key=${key}`;
 
   let data;
@@ -42,7 +45,7 @@ export async function geocodeAddress(addressText) {
   }
 
   const { lat, lng } = data.results[0].geometry.location;
-  return { lat, lng };
+  return { lat, lng, precision: "precise" };
 }
 
 /**

@@ -22,12 +22,6 @@ export function validateAddressInput(input) {
   return { valid: true };
 }
 
-function fullAddressText(input) {
-  return [input.line1, input.line2, input.city, input.state, input.pincode, "India"]
-    .filter(Boolean)
-    .join(", ");
-}
-
 export async function listAddresses(userId) {
   return Address.find({ user: userId }).sort({ isDefault: -1, createdAt: -1 });
 }
@@ -36,7 +30,7 @@ export async function createAddress(userId, input) {
   const check = validateAddressInput(input);
   if (!check.valid) throw new AddressError(check.reason);
 
-  const { lat, lng } = await geocodeAddress(fullAddressText(input));
+  const { lat, lng, precision } = await geocodeAddress(input);
 
   if (input.isDefault) {
     await Address.updateMany({ user: userId }, { $set: { isDefault: false } });
@@ -52,6 +46,7 @@ export async function createAddress(userId, input) {
     pincode: input.pincode.trim(),
     lat,
     lng,
+    locationPrecision: precision,
     isDefault: Boolean(input.isDefault),
   });
 }
@@ -79,9 +74,10 @@ export async function updateAddress(userId, addressId, updates) {
     merged.pincode !== address.pincode;
 
   if (addressTextChanged) {
-    const { lat, lng } = await geocodeAddress(fullAddressText(merged));
+    const { lat, lng, precision } = await geocodeAddress(merged);
     address.lat = lat;
     address.lng = lng;
+    address.locationPrecision = precision;
   }
 
   Object.assign(address, merged);

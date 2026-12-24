@@ -17,6 +17,12 @@ const addressSchema = new mongoose.Schema(
     pincode: { type: String, required: true, trim: true },
     lat: { type: Number },
     lng: { type: Number },
+    // "precise" = geocoded from the street/locality itself; "approximate" =
+    // that locality wasn't found in the map data, so this fell back to a
+    // city/PIN-code-level location (osmProvider only — see its comments).
+    // Shown to the owner rather than hidden, since it affects how much to
+    // trust that address's delivery-distance estimate.
+    locationPrecision: { type: String, enum: ["precise", "approximate"], default: "precise" },
     isDefault: { type: Boolean, default: false },
   },
   { timestamps: true }

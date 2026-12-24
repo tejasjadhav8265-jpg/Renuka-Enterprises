@@ -184,6 +184,12 @@ export default function Addresses() {
                 <p>
                   {address.city}, {address.state} {address.pincode}
                 </p>
+                {address.locationPrecision === "approximate" && (
+                  <p className="address-card__approx">
+                    Approximate location — your street/locality couldn't be found on the map, so
+                    the delivery estimate for this address is based on your city and PIN code only.
+                  </p>
+                )}
                 <div className="address-card__actions">
                   {!address.isDefault && (
                     <button type="button" onClick={() => handleSetDefault(address._id)}>
