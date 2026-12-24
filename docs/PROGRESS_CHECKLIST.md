@@ -122,7 +122,32 @@
       wishlist page), compared two batteries side by side.
 
 ## Phase 7 — Address management & delivery pricing
-- [ ] Not started
+- [x] `Address` model + `addressService.js` (validate, geocode via Google,
+      CRUD, set-default) + `GET/POST/PATCH/DELETE /api/addresses` and
+      `POST /api/addresses/:id/set-default` (all require login)
+- [x] `mapsService.js` — Google Geocoding API (address → lat/lng) and
+      Routes API (lat/lng pair → real driving distance/time)
+- [x] `deliveryService.js` — pure `calculateDeliveryFee()` (base fee + per-km
+      rate beyond a free radius, hard cutoff beyond a max service radius)
+      + `estimateDeliveryForAddress()` wiring it to a saved address and the
+      shop's own coordinates; `POST /api/delivery/estimate` (requires login)
+- [x] `geocodeShopAddress.js` script to get the shop's own precise
+      coordinates rather than guessing them
+- [x] Frontend: `/addresses` page (add/edit/delete/set-default), a
+      delivery-estimate panel on `/cart` (address picker + estimate button)
+- [x] 10 new automated unit tests, all passing (41 total)
+- [x] Manual (this session): frontend build succeeds; backend boots with
+      the new routes mounted; Playwright-verified `/addresses` redirects to
+      `/login` when logged out and the cart's delivery-estimate panel shows
+      the correct "log in" / "add an address" prompts with no database or
+      Maps API key configured
+- [ ] **Blocked on you**: a Google Cloud billing account + Maps API key
+      (Geocoding API + Routes API enabled) — see
+      `docs/GOOGLE_MAPS_SETUP.md`. Nothing in this phase can be live-tested
+      with real addresses until that's done.
+- [ ] Live test on your machine once the key is set up: save a real
+      address, see it geocode successfully, and get a real driving-distance
+      delivery estimate for it
 
 ## Phase 8 — Checkout, payment-time OTP, UPI/COD
 - [ ] Not started

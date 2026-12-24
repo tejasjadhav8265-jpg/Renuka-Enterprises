@@ -9,6 +9,7 @@ import ProductDetail from "./pages/ProductDetail.jsx";
 import Compare from "./pages/Compare.jsx";
 import Cart from "./pages/Cart.jsx";
 import Wishlist from "./pages/Wishlist.jsx";
+import Addresses from "./pages/Addresses.jsx";
 
 /**
  * Later phases add /checkout, /admin, /delivery, etc. here — each still
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/compare" element={<Compare />} />
         <Route path="/cart" element={<Cart />} />
         <Route path="/wishlist" element={<Wishlist />} />
+        <Route path="/addresses" element={<Addresses />} />
       </Routes>
     </Layout>
   );

@@ -669,3 +669,118 @@ phases. Add to this at the end of each phase — don't rewrite history.
       back in, and confirmed it was still saved.
 - [ ] I compared two products of the same category and understand why
       comparing across categories isn't offered.
+
+## Phase 7 — Address management & delivery pricing
+
+**Concepts covered**
+- **Geocoding**: turning a human-readable address ("532, Sarda Cir, ...
+  422001") into a precise latitude/longitude via Google's Geocoding API —
+  this is what actually makes a distance calculation possible at all; two
+  text addresses can't be compared directly, but two coordinate pairs can.
+- Why the address's *text* and its *coordinates* are both stored, and why
+  re-geocoding only happens when the text fields actually change (not on
+  every save) — geocoding is a billed API call, so `updateAddress()`
+  compares old vs. new text first and skips the call entirely if nothing
+  address-relevant changed.
+- Why driving distance is calculated **live, on each estimate request**,
+  instead of once and cached on the address: the *distance* between two
+  fixed points never changes, but the owner's per-km rate might — caching
+  the final fee would mean an old rate silently sticking around.
+- Keeping the pricing *formula* (a small pure function) completely separate
+  from the pricing *numbers* (env-var placeholders) and from the *distance
+  lookup* (a real external API call) — three concerns that could easily
+  have been tangled into one function, but are each independently testable
+  and independently changeable this way.
+- Why a server-side API key (this phase's Google Maps key) is architecturally
+  different from a client-side one (Phase 4's Google OAuth Client ID): one
+  is billing-enabled and must never leave the backend; the other is public
+  by design and ships in the browser bundle. Same "Google API key" concept,
+  very different trust level.
+
+**Technologies touched**
+- Google Geocoding API, Google Routes API (`computeRoutes`) — both called
+  with plain `fetch()`, no SDK needed.
+
+**Files created**
+- `backend/src/models/Address.js`
+- `backend/src/services/mapsService.js` (+ no test — it's all network calls,
+  nothing pure to unit-test without hitting the real API)
+- `backend/src/services/addressService.js` (+ test), `deliveryService.js` (+ test)
+- `backend/src/controllers/addressController.js`, `deliveryController.js`
+- `backend/src/routes/addressRoutes.js`, `deliveryRoutes.js`
+- `backend/src/scripts/geocodeShopAddress.js`
+- `frontend/src/services/addressApi.js`, `deliveryApi.js`
+- `frontend/src/pages/Addresses.jsx` (+ CSS)
+- `frontend/src/components/DeliveryEstimate.jsx` (+ CSS) — embedded in `/cart`
+- `docs/GOOGLE_MAPS_SETUP.md`
+
+**APIs implemented**
+- `GET/POST /api/addresses`, `PATCH/DELETE /api/addresses/:id`,
+  `POST /api/addresses/:id/set-default` (all require login)
+- `POST /api/delivery/estimate` (requires login)
+
+**Tests completed**
+- 10 new automated unit tests (`node --test`), all passing — 41 total:
+  `isValidPincode`/`validateAddressInput` (valid address, missing line1,
+  invalid PIN) and `calculateDeliveryFee` (within free radius, beyond free
+  radius, beyond max service radius, exactly at the max radius)
+- Manual (this session): frontend build succeeds; backend boots with the
+  new routes mounted; Playwright-verified `/addresses` redirects a
+  logged-out visitor to `/login`, and the cart's delivery-estimate panel
+  shows the right prompts ("log in" when logged out) with no database or
+  Maps API key configured
+- **Not yet done, and can't be done from this session**: anything that
+  actually calls Google's Geocoding/Routes APIs — that needs your own
+  Google Cloud billing account and API key (see
+  `docs/GOOGLE_MAPS_SETUP.md`), the same "needs an account only you can
+  create" situation as MongoDB Atlas (Phase 3) and Google Sign-In (Phase 4)
+
+**Pending learning topics (for later phases)**
+- Using the delivery estimate at actual checkout time (Phase 8) — the fee
+  shown here is informational; Phase 8 will need to lock it in as part of
+  an order
+- Making delivery pricing admin-editable instead of env-var placeholders
+  (Phase 9)
+
+### Practical task (try this yourself)
+
+1. Follow `docs/GOOGLE_MAPS_SETUP.md` to set up billing and get a Google
+   Maps API key, then run `node src/scripts/geocodeShopAddress.js` in
+   `backend/` and update your `.env` with the real shop coordinates it
+   prints.
+2. Log in, go to `/addresses`, and add your own real address. If it's
+   typed correctly, it should save without error — that "no error" is the
+   geocoding step quietly succeeding in the background.
+3. Edit that same address but only change its label (not the street/city/
+   PIN) — then check your backend's terminal log. You should *not* see a
+   new geocoding API call, because `addressService.js` only re-geocodes
+   when the address text itself changes.
+4. Go to `/cart` with something in it, pick your address, and click
+   "Estimate delivery". Compare the distance it shows to what Google Maps
+   itself says driving from the shop's address to yours — they should be
+   close.
+5. Temporarily edit `DELIVERY_MAX_SERVICE_KM` in `.env` to something small
+   like `1`, restart the backend, and estimate delivery to your address
+   again — you should now see the "outside our delivery area" message
+   instead of a fee. Put the value back afterward.
+
+### Interview / viva questions
+
+1. What's the difference between what Geocoding API does and what Routes
+   API does? Why does this app need both?
+2. Why does `updateAddress()` only re-geocode when the address text
+   changes, not on every save?
+3. Why is the Google Maps API key kept strictly on the backend, while the
+   Phase 4 Google OAuth Client ID is fine to ship to the browser?
+4. The delivery fee formula lives in a small pure function
+   (`calculateDeliveryFee`) completely separate from the code that fetches
+   the real distance. Why is that split useful, beyond just "cleaner code"?
+
+### Completion checklist
+
+- [ ] I set up Google Cloud billing and got a working Maps API key.
+- [ ] I ran `geocodeShopAddress.js` and updated my shop's real coordinates.
+- [ ] I saved a real address and got a real driving-distance delivery
+      estimate for it.
+- [ ] I understand why a far-away address shows "outside our delivery
+      area" instead of just a very large fee.

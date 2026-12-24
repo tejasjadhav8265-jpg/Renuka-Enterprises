@@ -215,7 +215,34 @@ auth methods can share one UI.
   actual photos of actual stock, not stock images), tracked rather than
   silently faked with placeholder images that look real.
 
-## 6. Environment variables (`.env.example`)
+## 6e. Address management & delivery pricing (Phase 7)
+
+- **Addresses store text *and* coordinates.** When you save an address, the
+  backend geocodes it (turns "532, Sarda Cir, ... 422001" into a precise
+  latitude/longitude) via Google's Geocoding API and stores both — the text
+  for display, the coordinates for actually calculating a distance. If
+  geocoding fails (a typo, an address Google can't find), saving the address
+  fails too, with a message asking you to check it — storing an unverifiable
+  address would make every later delivery estimate for it meaningless.
+- **Distance is calculated live, not cached**, via Google's Routes API
+  (the current recommended service for "distance and time between two
+  points," superseding the older Distance Matrix API) — a per-km rate could
+  change, so a stale cached distance is fine but a stale cached *fee* isn't.
+- **The fee formula is deliberately simple and separate from the distance
+  calculation**: `baseFee + max(0, distanceKm - freeKm) * perKmFee`, with a
+  hard cutoff (`maxServiceKm`) beyond which delivery isn't offered at all —
+  this is `calculateDeliveryFee()` in `deliveryService.js`, a small pure
+  function with no DB/network access, so it's unit-tested directly with
+  plain numbers rather than needing a real address or a live API call.
+- **The pricing numbers themselves (`DELIVERY_BASE_FEE`, etc.) are
+  placeholders**, not researched figures — same spirit as Phase 5's
+  `sellingPrice` being left to the owner rather than invented. They live in
+  `.env` for now and move to the admin-editable `BusinessSettings` model in
+  Phase 9.
+- **The Maps API key is server-side only.** Unlike Phase 4's Google OAuth
+  Client ID (which is public by design — it ships in the frontend bundle),
+  this key is billing-enabled and must never reach a browser; every call
+  that uses it (`mapsService.js`) runs on the backend.
 
 Both `backend/` and `frontend/` have a `.env.example` file. This lists **every**
 variable the whole 13-phase project will eventually need (database URL, JWT secret,
@@ -226,9 +253,10 @@ committed to Git so anyone (including future-you) knows what to configure; the r
 
 ## 7. What's deliberately *not* built yet
 
-As of Phase 6: no checkout/payments, no delivery pricing, no admin/delivery
-dashboards (so verifying/pricing products is still API-only), no product
-photos. Building these now — before the foundations are explained and
-tested — would violate the "no uncontrolled, all-at-once generation"
-instruction and would leave you with code you don't understand. Each phase
-in [`ROADMAP.md`](ROADMAP.md) adds exactly one working layer.
+As of Phase 7: no checkout/payments, no order placement (an address can be
+saved and a delivery fee estimated, but nothing can be bought yet), no
+admin/delivery dashboards, no product photos. Building these now — before
+the foundations are explained and tested — would violate the "no
+uncontrolled, all-at-once generation" instruction and would leave you with
+code you don't understand. Each phase in [`ROADMAP.md`](ROADMAP.md) adds
+exactly one working layer.

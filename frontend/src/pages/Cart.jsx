@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
 import { formatPrice } from "../utils/format.js";
+import DeliveryEstimate from "../components/DeliveryEstimate.jsx";
 import "./Cart.css";
 
 export default function Cart() {
@@ -62,8 +63,11 @@ export default function Cart() {
         <strong>{formatPrice(subtotal)}</strong>
       </div>
       <p className="cart-page__note">
-        Delivery charges and installation are calculated at checkout (coming in a later phase).
+        Installation and final checkout pricing come in a later phase — the
+        estimate below is for delivery only.
       </p>
+
+      <DeliveryEstimate />
     </div>
   );
 }
