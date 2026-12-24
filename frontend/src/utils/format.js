@@ -16,3 +16,9 @@ export const CATEGORY_LABELS = {
   battery: "Battery",
   solar: "Solar",
 };
+
+export const CATEGORY_LABELS_PLURAL = {
+  inverter: "Inverters",
+  battery: "Batteries",
+  solar: "Solar",
+};

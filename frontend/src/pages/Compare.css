@@ -13,7 +13,6 @@
 .compare-page h1 {
   color: var(--color-navy);
   margin-bottom: var(--space-4);
-  text-transform: capitalize;
 }
 
 .compare-page__table {

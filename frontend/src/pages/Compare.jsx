@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchProductRequest } from "../services/productApi.js";
-import { formatPrice, humanizeSpecKey } from "../utils/format.js";
+import { formatPrice, humanizeSpecKey, CATEGORY_LABELS_PLURAL } from "../utils/format.js";
 import "./Compare.css";
 
 export default function Compare() {
@@ -44,7 +44,7 @@ export default function Compare() {
       <Link to="/products" className="compare-page__back">
         ← Back to all products
       </Link>
-      <h1>Compare {products[0].category}s</h1>
+      <h1>Compare {CATEGORY_LABELS_PLURAL[products[0].category]}</h1>
 
       <table className="compare-page__table">
         <thead>
