@@ -9,7 +9,7 @@ built out of order.
 | 2 | Logo, branding & responsive frontend | ✅ **Done.** Original logo, color system, owner photo wired into an About section, responsive layout shell. |
 | 3 | Database, backend & authentication | ✅ **Done — fully verified.** Mongoose models, password hashing, JWT, role-based access, live Atlas register/login/me round-trip confirmed. |
 | 4 | Google Sign-In, email OTP & mobile OTP | ⏳ **Code complete, unit-tested, UI-verified.** Google Sign-In, OTP infra (dev/test mode), login/register/verify-account pages — live Google + real-provider testing pending (see `docs/GOOGLE_OAUTH_SETUP.md`). |
-| 5 | Product research & verified catalogue | Researched, source-verified product data; admin approval workflow; price history. |
+| 5 | Product research & verified catalogue | ⏳ **Code complete, unit-tested, boot-verified.** Product model, catalogue API, admin verification/pricing workflow, 7 real researched products seeded — live DB seed + owner selling-price entry still pending (see `docs/PRODUCT_RESEARCH.md`). |
 | 6 | Browsing, comparison, wishlist & cart | Catalogue UI, filters, product comparison, wishlist, cart state. |
 | 7 | Address management & delivery pricing | Google Maps Routes API driving-distance delivery fee calculation, Nashik service-area validation. |
 | 8 | Checkout, payment-time OTP, UPI/COD | Order flow, fresh OTP re-verification, Razorpay/Cashfree integration, COD confirmation. |

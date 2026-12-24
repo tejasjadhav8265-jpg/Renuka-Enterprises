@@ -159,6 +159,36 @@ auth methods can share one UI.
   token was really issued for this app's Client ID, before trusting any of
   its contents (email, name, etc.).
 
+## 6c. Product catalogue (Phase 5)
+
+- **Two separate prices on every product**: `referencePrice` (a min/max range
+  from online research, with source URLs and a check date — context only) and
+  `sellingPrice` (what Renuka Enterprises actually charges, `null` until the
+  owner sets it). The code never derives one from the other. This matters
+  because real online listings for the same exact model varied by thousands
+  of rupees depending on seller and date — storing a single scraped number as
+  "the price" would have been exactly the kind of fabrication the project
+  rules forbid, just laundered through a web search instead of made up
+  outright. See `docs/PRODUCT_RESEARCH.md` for what was found and where.
+- **`specs` is a free-form object**, not a rigid schema, because an inverter's
+  specs (VA rating, waveform, input voltage range) and a battery's (Ah
+  capacity, electrolyte volume, dry/wet weight) share almost no fields — a
+  fixed schema would force meaningless values onto whichever category didn't
+  need a given field.
+- **`priceHistory`**: every time `sellingPrice` changes via
+  `productService.setSellingPrice()`, the old value (if any) is pushed onto
+  `priceHistory` before being overwritten — so there's a real audit trail of
+  what this business has charged over time, not just the current figure.
+- **`verificationStatus`** (`pending` / `verified` / `needs_update`) is the
+  approval-workflow field: a product only counts as ready for the public
+  catalogue (Phase 6) once it's `verified`. There's no dashboard UI for this
+  yet (Phase 9), but the access control is real now — only an admin-role
+  user can call `verifyProduct`/`markNeedsUpdate`/`setSellingPrice`.
+- **Public vs. admin routes**: `GET /api/products` and `GET /api/products/:id`
+  need no auth (Phase 6's product browsing calls these directly). Every
+  route that changes a product requires `requireAuth` + `requireRole("admin")`
+  — the same middleware Phase 3 built, reused rather than re-invented.
+
 ## 6. Environment variables (`.env.example`)
 
 Both `backend/` and `frontend/` have a `.env.example` file. This lists **every**
@@ -170,9 +200,10 @@ committed to Git so anyone (including future-you) knows what to configure; the r
 
 ## 7. What's deliberately *not* built yet
 
-As of Phase 4: no verified product catalogue, no payment code, no delivery
-pricing, no admin/delivery dashboards. Building these now — before the
-foundations are explained and tested — would violate the "no uncontrolled,
-all-at-once generation" instruction and would leave you with code you don't
-understand. Each phase in [`ROADMAP.md`](ROADMAP.md) adds exactly one
-working layer.
+As of Phase 5: no catalogue *browsing UI* yet (Phase 6 builds the pages that
+call `GET /api/products`), no payment code, no delivery pricing, no
+admin/delivery dashboards (so verifying/pricing products is API-only for
+now). Building these now — before the foundations are explained and tested —
+would violate the "no uncontrolled, all-at-once generation" instruction and
+would leave you with code you don't understand. Each phase in
+[`ROADMAP.md`](ROADMAP.md) adds exactly one working layer.

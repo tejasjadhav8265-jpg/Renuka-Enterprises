@@ -61,16 +61,39 @@
 - [x] Account-linking security: an existing-but-unverified email is refused, not auto-linked (prevents the password-takeover attack — see `docs/ARCHITECTURE.md` §6b)
 - [x] 10 new automated unit tests, all passing (21 total with Phase 3's), covering every piece of logic that doesn't need a live database/Google token
 - [x] Frontend: `AuthContext`, `Login`/`Register`/`VerifyAccount` pages, resend-cooldown OTP UI, Google Sign-In button (with a clear placeholder when unconfigured), header login/logout state — visually verified via Playwright at desktop and mobile widths, including a real (DB-less) register attempt surfacing the backend's error cleanly in the UI
-- [ ] Live Google Sign-In tested end-to-end — **pending on your machine**,
-      see `docs/GOOGLE_OAUTH_SETUP.md` (this cloud session has no Google
-      OAuth Client ID)
-- [ ] Live email/mobile OTP request+verify tested against your real Atlas
-      database (dev/test "console" mode still needed for this — it doesn't
-      require Resend/MSG91 accounts, just your backend terminal open to read
-      the printed code)
+- [x] Live email/mobile OTP request+verify tested against your real Atlas
+      database — confirmed: registered, verified both email and mobile
+      codes from the backend terminal's dev-mode console log, reached the
+      "you're all set" fully-verified page.
+- [ ] Live Google Sign-In tested end-to-end — Google Cloud OAuth Client ID
+      is created and configured, the button now renders correctly on both
+      `/login` and `/register` (after fixing a client-side-navigation
+      render-timing bug and working through a Google-side origin-allowlist
+      propagation delay). Still pending: actually clicking it, picking an
+      account, and confirming you land on `/verify-account` or `/` with your
+      name shown in the header.
 
 ## Phase 5 — Product research & verified catalogue
-- [ ] Not started
+- [x] `Product` model: brand/category/modelName/title, free-form `specs`,
+      `referencePrice` (min/max + sources + check date — research only) and
+      `sellingPrice` (null until the owner sets it) kept deliberately
+      separate, `priceHistory`, `verificationStatus` workflow
+- [x] `productService.js`: validation, CRUD, `setSellingPrice` (records
+      price history), `verifyProduct`/`markNeedsUpdate` — unit tested
+      (6 new tests, 27 total with Phases 3-4's)
+- [x] `GET /api/products` + `GET /api/products/:id` (public, for Phase 6) and
+      admin-only create/update/price/verify/needs-update routes
+      (`requireAuth` + `requireRole("admin")`)
+- [x] 7 real products researched (Luminous, Microtek, Livguard inverters;
+      Exide, Amaron, Luminous, Livguard batteries) — every spec and price
+      range cited to a real source, see `docs/PRODUCT_RESEARCH.md`
+- [x] Seed script (`backend/src/scripts/seedProducts.js`) — boot-verified
+      (route returns 503 without a DB, as expected; all imports parse)
+- [ ] Seed script actually run against your real Atlas database — **pending
+      on your machine**: `cd backend && node src/scripts/seedProducts.js`
+- [ ] Owner has reviewed the researched data and set a real `sellingPrice`
+      on each product (currently all `null` by design — see
+      `docs/PRODUCT_RESEARCH.md`)
 
 ## Phase 6 — Browsing, comparison, wishlist & cart
 - [ ] Not started

@@ -350,12 +350,20 @@ phases. Add to this at the end of each phase — don't rewrite history.
 - `PATCH /api/auth/profile/mobile` (authenticated, for Google-only accounts)
 
 **Errors resolved**
-- None yet logged here from live testing — this phase's actual Google
-  Sign-In click-through and real OTP request/verify round trip are still
-  pending on your machine (same reason as Phase 3: this cloud session can't
-  reach MongoDB Atlas, and it also has no Google OAuth Client ID of its
-  own). Whatever comes up gets added here the same way Phase 3's DNS/
-  PowerShell issues did.
+- `[GSI_LOGGER]: The given origin is not allowed for the given client ID`:
+  appeared even with "Authorized JavaScript origins" correctly saved in
+  Google Cloud Console. Turned out to be Google's own edge servers taking
+  unusually long (well over the normal few-minutes propagation window) to
+  apply the setting everywhere — a "nudge" (removing and re-adding the same
+  origin) resolved it, confirming it was never a config mistake.
+- Google button rendered on first mount but not after a client-side route
+  change (e.g. clicking "Register" from elsewhere in the app, no full page
+  reload) — only a hard refresh made it reappear. Root cause: Google's
+  `renderButton()` was being called in the same tick as mount, before the
+  freshly-routed-to container had necessarily finished layout. Fixed by
+  deferring the render call with `setTimeout(fn, 0)` in
+  `GoogleSignInButton.jsx`, giving the browser a moment to finish attaching/
+  painting the DOM node first.
 
 **Tests completed**
 - 10 new automated unit tests (`node --test`), all passing — 21 total with
@@ -370,11 +378,14 @@ phases. Add to this at the end of each phase — don't rewrite history.
   and mobile widths — including a real register attempt against a DB-less
   backend, confirming the error surfaces cleanly in the UI instead of
   crashing
-- **Not yet done** (needs your machine): a real Google Sign-In click-through
-  (needs your own Google OAuth Client ID — see `docs/GOOGLE_OAUTH_SETUP.md`)
-  and a real OTP request→verify round trip against your Atlas database
-  (dev/test "console" mode doesn't need Resend/MSG91 accounts — just your
-  backend terminal open to read the printed code)
+- **Done, on your machine**: full registration → email OTP verify → mobile
+  OTP verify round trip against your real Atlas database, reaching the
+  "you're all set" fully-verified page — done independently, without
+  step-by-step guidance, which is a strong sign the flow holds up in
+  practice and not just in unit tests.
+- **Still pending**: clicking "Sign in with Google" itself and confirming a
+  real account gets created/linked — the button now renders correctly, but
+  the actual click-through hasn't been done yet.
 
 **Pending learning topics (for later phases)**
 - Real email/SMS provider integration (Resend, MSG91) once you're ready to
@@ -416,10 +427,124 @@ phases. Add to this at the end of each phase — don't rewrite history.
 
 - [ ] I created a free Google OAuth Client ID and successfully signed in
       with my own Google account.
-- [ ] I registered a new account, found the OTP in my backend's terminal
+- [x] I registered a new account, found the OTP in my backend's terminal
       log, and used it to verify my email.
 - [ ] I can explain why requesting OTPs is tied to my own logged-in
       identity rather than accepting an email/mobile number from the
       request body.
 - [ ] I understand what `active: false` means for a brand-new account and
       what has to happen before it becomes `true`.
+
+## Phase 5 — Product research & verified catalogue
+
+**Concepts covered**
+- Why "verify a price online, store it" is not the same as "fabricate a
+  price" — but also isn't the same as knowing *your* price: real retail
+  listings for the exact same battery model varied by thousands of rupees
+  depending on seller and date, so a single scraped number would have been
+  misleading even though it came from a real source. The fix was storing a
+  `referencePrice` *range* with multiple cited sources, kept completely
+  separate from `sellingPrice` (what this business actually charges, which
+  only the owner can set — never derived from research).
+- Why `specs` is a free-form object instead of a fixed schema: an
+  inverter's meaningful specs (VA rating, waveform) and a battery's
+  (Ah capacity, electrolyte volume) barely overlap — forcing one rigid
+  shape onto both would mean fake/empty fields on whichever category
+  didn't need them.
+- An **approval workflow** modeled as one field (`verificationStatus`:
+  pending/verified/needs_update) plus two small service functions
+  (`verifyProduct`, `markNeedsUpdate`), rather than a separate workflow
+  engine — the simplest thing that actually satisfies "products need
+  review before going live," reusing the same `requireRole("admin")`
+  middleware Phase 3 already built instead of inventing new access control.
+- A **price history audit trail**: `setSellingPrice()` pushes the *old*
+  price onto `priceHistory` before overwriting it — so "what did we charge
+  for this in the past" is always answerable, not just "what do we charge
+  now."
+- Public vs. admin routes living in the *same* router file, split by which
+  middleware each route uses — `GET /` and `GET /:id` take no auth
+  middleware at all (Phase 6 needs to call them from a logged-out browser),
+  every other route stacks `requireAuth` then `requireRole("admin")`.
+
+**Technologies touched**
+- No new libraries this phase — this was about schema/service design and
+  real-world research discipline, reusing Mongoose, Express, and the auth
+  middleware Phase 3/4 already built.
+
+**Files created**
+- `backend/src/models/Product.js`
+- `backend/src/services/productService.js` (+ test)
+- `backend/src/controllers/productController.js`
+- `backend/src/routes/productRoutes.js`
+- `backend/src/scripts/productSeedData.js`, `seedProducts.js`
+- `docs/PRODUCT_RESEARCH.md` (every price/spec traced to a real source)
+
+**APIs implemented**
+- `GET /api/products` (filter by `?category=`/`?brand=`, public)
+- `GET /api/products/:id` (public)
+- `POST /api/products`, `PATCH /api/products/:id` (admin)
+- `PATCH /api/products/:id/price` (admin, records `priceHistory`)
+- `POST /api/products/:id/verify`, `POST /api/products/:id/needs-update` (admin)
+
+**Tests completed**
+- 6 new automated unit tests (`node --test`), all passing — 27 total:
+  `validateProductInput` (valid input, missing brand, invalid category,
+  missing model/title) and `shouldRecordPriceChange` (changed vs. unchanged
+  price)
+- Manual (this session): backend boots cleanly with the new routes
+  mounted; `GET /api/products` correctly returns `503 Database is not
+  connected` without `MONGODB_URI` set — confirming every new file
+  imports/parses correctly, the same check Phase 3/4 used before a live
+  database was available
+- **Not yet done** (needs your machine): actually running
+  `node src/scripts/seedProducts.js` against your real Atlas database, and
+  reviewing the 7 researched products to set a real `sellingPrice` on each
+
+**Pending learning topics (for later phases)**
+- Admin dashboard UI for reviewing/verifying/pricing products without
+  hand-written API calls (Phase 9)
+- Catalogue browsing, filtering, and cart state consuming
+  `GET /api/products` (Phase 6, immediately next)
+- Expanding the catalogue beyond this starter set (more brands/categories,
+  solar panels) — same research-and-cite process, just more of it
+
+### Practical task (try this yourself)
+
+1. Run `cd backend && node src/scripts/seedProducts.js` and confirm it
+   prints `Seed complete: 7 created, 0 updated`.
+2. In MongoDB Atlas's "Browse Collections" view, open the new `products`
+   collection and find the Livguard Invertuff IT1584TT entry — notice it
+   has no `sellingPrice` and `verificationStatus: "pending"`, unlike the
+   other six. Read why in `docs/PRODUCT_RESEARCH.md`.
+3. Using your admin account's JWT (same way you tested admin-only routes
+   in Phase 3), call `PATCH /api/products/:id/price` with a real selling
+   price for one product, then look at its `priceHistory` array — it
+   should now have one entry.
+4. Run the seed script a second time — confirm it says `0 created, 7
+   updated` instead of creating duplicates, and explain why (look at the
+   `findOneAndUpdate` call in `seedProducts.js`).
+
+### Interview / viva questions
+
+1. Why does this `Product` model store a price *range* from research
+   instead of a single number, and why is that different from "we don't
+   know the price so we made one up"?
+2. Explain the difference between `referencePrice` and `sellingPrice` in
+   one sentence each, and why the code never computes one from the other.
+3. Why is `specs` a free-form object instead of fixed fields like
+   `inverterVA` and `batteryAh` directly on the schema?
+4. What would go wrong if `updateProduct()` let a caller set `sellingPrice`
+   directly, instead of requiring `setSellingPrice()`?
+
+### Completion checklist
+
+- [ ] I ran the seed script against my own Atlas database and saw 7
+      products appear in the `products` collection.
+- [ ] I can explain, in my own words, why `referencePrice` and
+      `sellingPrice` are different fields that are never derived from each
+      other.
+- [ ] I set a real selling price on at least one product via
+      `PATCH /api/products/:id/price` and saw it recorded in
+      `priceHistory`.
+- [ ] I read `docs/PRODUCT_RESEARCH.md` and understand why the Livguard
+      battery has no price yet.
