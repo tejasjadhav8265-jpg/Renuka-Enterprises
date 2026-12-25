@@ -184,9 +184,12 @@
       new routes mounted; Playwright-verified `/checkout` and `/orders`
       redirect to `/login` when logged out, and `/cart` shows the new
       checkout button, with no database configured
-- [ ] Live test on your machine: place a real order both ways — Cash on
-      Delivery, and UPI via Razorpay's free test mode (see
-      `docs/RAZORPAY_SETUP.md`, no KYC/card needed)
+- [x] Live test on your machine: placed a real Cash on Delivery order
+      (confirmed on `/orders`), then a real UPI order via Razorpay's free
+      test mode — paid with a test card + test OTP, redirected through
+      Razorpay's real "Payment Successful" screen, and confirmed "Paid" on
+      both the order confirmation page and `/orders`, proving the backend's
+      signature verification genuinely accepted the payment
 - [ ] Optional, later: Razorpay webhooks, once the backend is deployed
       somewhere with a public URL (Phase 13) — catches the edge case of a
       browser closing right after a successful payment but before the
