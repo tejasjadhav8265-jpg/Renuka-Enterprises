@@ -86,7 +86,7 @@ export default function DeliveryDashboard() {
             <div className="delivery-card__header">
               <strong>#{order._id.slice(-6)}</strong>
               <span className={`admin-badge admin-badge--${order.orderStatus}`}>
-                {order.orderStatus.replace("_", " ")}
+                {order.orderStatus.replace(/_/g, " ")}
               </span>
             </div>
 

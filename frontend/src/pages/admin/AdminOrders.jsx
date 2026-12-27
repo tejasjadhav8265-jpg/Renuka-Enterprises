@@ -94,7 +94,7 @@ export default function AdminOrders() {
             <option value="">All</option>
             {ORDER_STATUSES.map((status) => (
               <option key={status} value={status}>
-                {status.replace("_", " ")}
+                {status.replace(/_/g, " ")}
               </option>
             ))}
           </select>
@@ -151,7 +151,7 @@ export default function AdminOrders() {
                   >
                     {ORDER_STATUSES.map((status) => (
                       <option key={status} value={status}>
-                        {status.replace("_", " ")}
+                        {status.replace(/_/g, " ")}
                       </option>
                     ))}
                   </select>
@@ -168,7 +168,7 @@ export default function AdminOrders() {
                 </td>
                 <td>
                   <span className={`admin-badge admin-badge--${order.installation.status}`}>
-                    {order.installation.status.replace("_", " ")}
+                    {order.installation.status.replace(/_/g, " ")}
                   </span>
                   {order.installation.scheduledFor && (
                     <div style={{ color: "var(--color-text-muted)" }}>

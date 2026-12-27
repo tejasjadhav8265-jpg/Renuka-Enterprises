@@ -234,7 +234,7 @@ export default function AdminProducts() {
                 </td>
                 <td>
                   <span className={`admin-badge admin-badge--${product.verificationStatus}`}>
-                    {product.verificationStatus.replace("_", " ")}
+                    {product.verificationStatus.replace(/_/g, " ")}
                   </span>
                   <br />
                   {product.verificationStatus !== "verified" && (
