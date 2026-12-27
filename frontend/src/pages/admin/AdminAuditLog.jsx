@@ -23,7 +23,7 @@ export default function AdminAuditLog() {
           <thead>
             <tr>
               <th>When</th>
-              <th>Admin</th>
+              <th>Actor</th>
               <th>Action</th>
               <th>Details</th>
             </tr>
