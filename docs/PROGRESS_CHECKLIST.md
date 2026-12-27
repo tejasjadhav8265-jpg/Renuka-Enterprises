@@ -278,7 +278,21 @@
       is not connected" (not a crash) with no DB configured; frontend
       builds; Playwright confirms both `/delivery` and `/admin/staff`
       redirect a logged-out visitor to `/login`, no console errors
-- [ ] Live-verified on your machine — pending
+- [x] Live-verified: created two delivery-staff accounts (Sudarshan Jadhav,
+      Yash Mahajan); assigned orders to each from `/admin/orders`;
+      confirmed each delivery account's `/delivery` dashboard shows only
+      their own assigned order; ran a full order through
+      out-for-delivery → delivered and confirmed the change reflects on
+      the admin side too; scheduled an installation as admin, completed it
+      as delivery; collected a COD payment from the delivery dashboard and
+      confirmed it marks `paid`; confirmed every delivery-staff action
+      appears in the audit log with the correct staff member's name as
+      actor. Two small bugs found and fixed during this test: a status
+      label (`out_for_delivery`) was rendering as "Out For_delivery"
+      because `String.replace` only replaces the first match — fixed
+      everywhere this pattern appeared; and the audit log's "Admin" column
+      header was renamed to "Actor" since delivery-staff actions now
+      appear there too.
 
 ## Phase 11 — Notifications & future integration architecture
 - [ ] Not started

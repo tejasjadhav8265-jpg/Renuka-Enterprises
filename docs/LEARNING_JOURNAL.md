@@ -1269,7 +1269,17 @@ phases. Add to this at the end of each phase — don't rewrite history.
   (not a crash) with no database configured; frontend builds;
   Playwright-verified both `/delivery` and `/admin/staff` redirect a
   logged-out visitor to `/login` with no console errors
-- **Live test on your machine: pending** — see the practical task below
+- **Live-tested on your machine**: created two delivery-staff accounts,
+  assigned orders to each, confirmed each account's dashboard only shows
+  its own order; ran a full order through out-for-delivery → delivered
+  (confirmed the admin side reflects it); scheduled an installation as
+  admin and completed it as delivery; collected a COD payment from the
+  delivery dashboard; confirmed every delivery action shows up in the
+  audit log under the correct staff member's name. Caught two small bugs
+  during this test and fixed both: a status label rendering as
+  "Out For_delivery" (`String.replace` only replaces the first match —
+  needed a global regex), and the audit log's column header still saying
+  "Admin" after delivery-staff actions started appearing in it too
 
 **Pending learning topics (for later phases)**
 - Notifications (Phase 11) — right now nobody is told automatically when
@@ -1320,13 +1330,13 @@ phases. Add to this at the end of each phase — don't rewrite history.
    and why did that difference matter for orders placed before this phase?
 
 ### Completion checklist
-- [ ] I created a delivery-staff account from `/admin/staff` and gave them
+- [x] I created a delivery-staff account from `/admin/staff` and gave them
       their login details.
-- [ ] I assigned an order to that account from `/admin/orders` and
+- [x] I assigned an order to that account from `/admin/orders` and
       confirmed it showed up on their `/delivery` dashboard.
-- [ ] I updated an order's status from the delivery dashboard and confirmed
+- [x] I updated an order's status from the delivery dashboard and confirmed
       it's reflected on the admin side too.
-- [ ] I scheduled an installation as admin and completed it as the
+- [x] I scheduled an installation as admin and completed it as the
       delivery account.
 - [ ] I understand why delivery staff can only move an order to
       "out for delivery" or "delivered," never back to "placed" or to
