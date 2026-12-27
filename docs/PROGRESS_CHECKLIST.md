@@ -196,7 +196,42 @@
       redirect-based verification runs
 
 ## Phase 9 — Admin dashboard
-- [ ] Not started
+- [x] Admin bootstrap: `backend/src/scripts/promoteToAdmin.js` (one-time, no
+      chicken-and-egg problem — the first admin can't be made through a
+      dashboard that itself requires an admin to exist)
+- [x] Products: `GET /api/products/admin` (sees inactive/unverified too),
+      reuses Phase 5's create/update/price/verify/needs-update endpoints —
+      all were admin-gated from day one, just had no UI until now
+- [x] Inventory: `Product.stockQuantity` (default `null` = untracked, so
+      every product seeded before this phase stays orderable exactly as
+      before); `orderService.hasEnoughStock()` (pure, unit-tested) enforces
+      it at checkout when set; no automatic decrement — the owner updates
+      it directly, same as any other admin-edited field
+- [x] Orders: richer `orderStatus` lifecycle (placed → confirmed →
+      out_for_delivery → delivered, or cancelled), admin-only
+      `GET /api/orders/admin`, `GET /api/orders/admin/:id`,
+      `PATCH /api/orders/admin/:id/status` (also marks COD "paid" once
+      collected)
+- [x] Customers: `GET /api/admin/customers` — list with order count and
+      total spent (aggregated from Order, not a field kept in sync by hand)
+- [x] Business settings: `BusinessSettings` model (singleton), admin-editable
+      delivery pricing (base fee/per-km fee/free-km radius/max service
+      radius) — replaces the `DELIVERY_*` env-var placeholders Phase 7/8
+      promised would move here; seeded from whatever those env vars held,
+      so moving doesn't reset anyone's pricing
+- [x] Audit log: `AuditLog` model (append-only), `recordAuditLog()` wired
+      into every admin mutation (price changes, verification, order status,
+      settings changes), `GET /api/admin/audit-log`
+- [x] Frontend: `/admin` dashboard (client-side route guard — real access
+      control stays server-side via `requireRole("admin")`), with tabs for
+      Products, Orders, Customers, Settings, and Audit log
+- [x] Unit tests: `businessSettingsService.test.js` (5), `hasEnoughStock`
+      cases added to `orderService.test.js` (3) — backend test count 50 → 58
+- [x] Verified: backend boots cleanly, new routes correctly return "Database
+      is not connected" (not a crash) with no DB configured; frontend builds;
+      Playwright confirms `/admin` redirects a logged-out visitor to `/login`
+- [ ] Not yet live-verified: promote a real account to admin and try each
+      dashboard section against the live Atlas database
 
 ## Phase 10 — Delivery-person dashboard & installation
 - [ ] Not started

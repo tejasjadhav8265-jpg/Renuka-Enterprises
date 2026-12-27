@@ -1,6 +1,7 @@
 import * as orderService from "../services/orderService.js";
 import { OrderError } from "../services/orderService.js";
 import { PaymentError } from "../services/razorpayService.js";
+import { recordAuditLog } from "../services/auditLogService.js";
 
 function handleOrderError(res, error) {
   if (error instanceof OrderError || error instanceof PaymentError) {
@@ -49,6 +50,42 @@ export async function listOrdersHandler(req, res) {
 export async function getOrderHandler(req, res) {
   try {
     const order = await orderService.getOrder(req.user.sub, req.params.id);
+    res.status(200).json({ order });
+  } catch (error) {
+    handleOrderError(res, error);
+  }
+}
+
+export async function listAllOrdersHandler(req, res) {
+  try {
+    const { orderStatus, paymentMethod } = req.query;
+    const orders = await orderService.listAllOrders({ orderStatus, paymentMethod });
+    res.status(200).json({ orders });
+  } catch (error) {
+    handleOrderError(res, error);
+  }
+}
+
+export async function getOrderForAdminHandler(req, res) {
+  try {
+    const order = await orderService.getOrderForAdmin(req.params.id);
+    res.status(200).json({ order });
+  } catch (error) {
+    handleOrderError(res, error);
+  }
+}
+
+export async function updateOrderStatusHandler(req, res) {
+  try {
+    const { orderStatus, paymentStatus } = req.body || {};
+    const order = await orderService.updateOrderStatus(req.params.id, { orderStatus, paymentStatus });
+    await recordAuditLog({
+      actor: req.user.sub,
+      action: "order.status_updated",
+      targetType: "Order",
+      targetId: order._id,
+      details: { orderStatus, paymentStatus },
+    });
     res.status(200).json({ order });
   } catch (error) {
     handleOrderError(res, error);

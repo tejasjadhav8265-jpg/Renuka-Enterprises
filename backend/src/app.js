@@ -8,6 +8,7 @@ import addressRoutes from "./routes/addressRoutes.js";
 import deliveryRoutes from "./routes/deliveryRoutes.js";
 import checkoutRoutes from "./routes/checkoutRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
 
 export function createApp() {
   const app = express();
@@ -23,6 +24,7 @@ export function createApp() {
   app.use("/api/delivery", deliveryRoutes);
   app.use("/api/checkout", checkoutRoutes);
   app.use("/api/orders", orderRoutes);
+  app.use("/api/admin", adminRoutes);
 
   return app;
 }

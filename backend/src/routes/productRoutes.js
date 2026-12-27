@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   listProductsHandler,
+  listAllProductsHandler,
   getProductHandler,
   createProductHandler,
   updateProductHandler,
@@ -17,11 +18,16 @@ router.use(requireDb);
 
 // Public catalogue browsing (Phase 6 reads these) — no auth needed.
 router.get("/", listProductsHandler);
+// Declared before "/:id" — otherwise Express would read "admin" as an id.
+// Unlike the public list above, this includes inactive/unverified products
+// too, so the dashboard (Phase 9) can manage the whole catalogue, not just
+// what customers currently see.
+router.get("/admin", requireAuth, requireRole("admin"), listAllProductsHandler);
 router.get("/:id", getProductHandler);
 
-// Everything below changes the catalogue — admin only. There's no admin UI
-// yet (that's Phase 9); for now these are called via the seed script or
-// directly, but the access control is real from day one, not deferred.
+// Everything below changes the catalogue — admin only. Phase 9 adds the
+// dashboard UI that actually calls these; the access control has been real
+// since Phase 5.
 router.post("/", requireAuth, requireRole("admin"), createProductHandler);
 router.patch("/:id", requireAuth, requireRole("admin"), updateProductHandler);
 router.patch("/:id/price", requireAuth, requireRole("admin"), setPriceHandler);

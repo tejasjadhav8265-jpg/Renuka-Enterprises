@@ -49,10 +49,19 @@ const orderSchema = new mongoose.Schema(
 
     paymentMethod: { type: String, enum: ["cod", "upi"], required: true },
     // "pending" covers both "COD, not yet collected" and "UPI order created,
-    // payment not yet confirmed." Richer order-lifecycle tracking (shipped,
-    // out for delivery, collected) is Phase 9/10's admin/delivery dashboards.
+    // payment not yet confirmed." The admin dashboard (Phase 9) marks a COD
+    // order "paid" once the delivery person actually collects the cash.
     paymentStatus: { type: String, enum: ["pending", "paid", "failed"], default: "pending" },
-    orderStatus: { type: String, enum: ["placed", "cancelled"], default: "placed" },
+    // Phase 9's admin dashboard manages this lifecycle; Phase 10's delivery
+    // dashboard will update "out_for_delivery"/"delivered" from the field.
+    // No enforced state machine here — an admin can set any value, since
+    // this is an internal tool used by the trusted business owner, not
+    // customer self-service.
+    orderStatus: {
+      type: String,
+      enum: ["placed", "confirmed", "out_for_delivery", "delivered", "cancelled"],
+      default: "placed",
+    },
 
     razorpay: {
       orderId: String,

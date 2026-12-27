@@ -47,6 +47,15 @@ const productSchema = new mongoose.Schema(
     sellingPrice: { type: Number, default: null },
     priceHistory: { type: [priceSnapshotSchema], default: [] },
 
+    // null = stock not tracked for this product (the default, and what every
+    // product seeded before Phase 9 has) — checkout treats that as "always
+    // available," same as before this field existed. Once the owner sets an
+    // actual number here, orderService starts enforcing it. There's no
+    // automatic decrement on order/payment: a small shop's stock changes
+    // from in-person sales too, so the owner updates this number directly
+    // from what's really on the shelf, same as any other admin-edited field.
+    stockQuantity: { type: Number, default: null },
+
     verificationStatus: {
       type: String,
       enum: ["pending", "verified", "needs_update"],

@@ -330,6 +330,66 @@ auth methods can share one UI.
   belongs to Phase 9's admin dashboard and Phase 10's delivery dashboard,
   which actually act on those states.
 
+## 6g. Admin dashboard (Phase 9)
+
+- **The access control already existed — only the UI was missing.**
+  `requireRole("admin")` and a `role` claim in the JWT were both built in
+  Phase 3/4, and every product-catalogue write endpoint has been
+  `requireAuth + requireRole("admin")`-gated since Phase 5. Phase 9 mostly
+  adds a dashboard that *calls* endpoints that were already real, plus the
+  genuinely new pieces: inventory, richer order status, customers, business
+  settings, and an audit log.
+- **Bootstrapping the first admin can't go through the dashboard itself** —
+  a dashboard gated on "you must already be an admin" can't be how the
+  first admin is created. `backend/src/scripts/promoteToAdmin.js` is a
+  one-time, run-from-the-terminal script for exactly this, the same pattern
+  as Phase 7's `geocodeShopAddress.js`.
+- **Inventory is owner-reported, not system-tracked.** `stockQuantity`
+  defaults to `null` ("not tracked" — what every product seeded before this
+  phase effectively has, so nothing already in the catalogue became
+  unorderable the moment this field existed). When the owner sets a real
+  number, `orderService` starts enforcing it
+  (`hasEnoughStock()` — pure and unit-tested). There's deliberately no
+  automatic decrement when an order is placed or paid: a small shop with a
+  physical counter sells the same stock in person too, so a number the
+  website quietly decremented would drift from reality anyway. The owner
+  updates it directly, the same as price or any other field — simpler, and
+  honest about what the system can actually know.
+- **Order status has no enforced state machine.** An admin can set
+  `orderStatus` to any of `placed`/`confirmed`/`out_for_delivery`/
+  `delivered`/`cancelled` in any order, including "backwards." This is an
+  internal tool for one trusted business owner, not customer self-service —
+  the cost of a state machine (more code, more edge cases) isn't worth it
+  to prevent a mistake the owner can just as easily fix by picking the
+  right value again.
+- **Business settings replace env-var placeholders, seeded not reset.**
+  `BusinessSettings` is a singleton document (`findOne()`, not looked up by
+  id) holding the four delivery-pricing numbers Phase 7/8 read from
+  `DELIVERY_*` env vars. The first time anything reads it,
+  `businessSettingsService.getBusinessSettings()` creates it seeded from
+  whatever those env vars held — so turning this on doesn't silently reset
+  anyone's already-configured pricing back to generic defaults.
+  `deliveryService.getDeliverySettings()` is now an `async` database read
+  instead of a synchronous env-var read; `calculateDeliveryFee()` itself
+  stays a plain, synchronous, unit-tested pure function either way — only
+  where the settings *come from* changed, not the fee math.
+- **The audit log is append-only and never blocks the action it describes.**
+  `recordAuditLog()` is called *after* a mutation (a price change, an order
+  status update, a settings change) has already succeeded, and it swallows
+  its own errors rather than throwing — a logging failure should never
+  undo or block the real action. `details` is a loose, untyped object by
+  design: a price change's before/after shape has nothing in common with a
+  settings change's, and forcing one rigid schema on both would mean
+  inventing fields that don't apply.
+- **The dashboard's route guard is UX, not security.** `AdminLayout`
+  checks `user.role === "admin"` client-side purely to decide what to show
+  — hiding the dashboard from people who shouldn't see its nav at all. The
+  actual access control is server-side: every `/api/admin/*`,
+  `/api/products/admin*`, and `/api/orders/admin*` endpoint independently
+  re-checks `requireRole("admin")`. If the frontend check were ever buggy
+  or removed, nothing would actually become accessible that wasn't already
+  protected at the API.
+
 Both `backend/` and `frontend/` have a `.env.example` file. This lists **every**
 variable the whole 13-phase project will eventually need (database URL, JWT secret,
 Google OAuth keys, Cloudinary keys, email/SMS provider keys, payment gateway keys,
@@ -339,11 +399,11 @@ committed to Git so anyone (including future-you) knows what to configure; the r
 
 ## 7. What's deliberately *not* built yet
 
-As of Phase 8: no admin dashboard (so the owner still edits product prices
-only via the API, not a UI — same gap noted since Phase 5), no
-delivery-person dashboard (so a placed order has nowhere for delivery staff
-to see it or update its status), no product photos, no payment webhooks
-(see §6f). Building these now — before
+As of Phase 9: no delivery-person dashboard (so there's still nowhere for
+delivery staff themselves to see an assigned order or update its status —
+the admin dashboard can move an order to "out for delivery," but there's
+no separate login for the person actually driving it), no product photos,
+no payment webhooks (see §6f), no automatic stock decrement (see §6g). Building these now — before
 the foundations are explained and tested — would violate the "no
 uncontrolled, all-at-once generation" instruction and would leave you with
 code you don't understand. Each phase in [`ROADMAP.md`](ROADMAP.md) adds

@@ -1,5 +1,6 @@
 import { Address } from "../models/Address.js";
 import { computeDrivingDistance } from "./mapsService.js";
+import { getBusinessSettings } from "./businessSettingsService.js";
 
 export class DeliveryError extends Error {
   constructor(message, statusCode = 400) {
@@ -10,18 +11,19 @@ export class DeliveryError extends Error {
 }
 
 /**
- * Pricing knobs, read from the environment. These are placeholder values
- * the owner should review and adjust — not researched or fabricated
- * figures, just a plausible starting formula (see
- * docs/EXTERNAL_SERVICES_AND_COSTS.md). They'll move to an admin-editable
- * BusinessSettings model in Phase 9, same as frontend/src/config/business.js.
+ * Pricing knobs, now admin-editable (Phase 9's BusinessSettings model) —
+ * previously env-var placeholders (see docs/EXTERNAL_SERVICES_AND_COSTS.md
+ * for why they started that way). Async because it's a DB read now, unlike
+ * before; calculateDeliveryFee() below stays a plain synchronous function
+ * either way, so it's still unit-tested with a plain settings object.
  */
-export function getDeliverySettings() {
+export async function getDeliverySettings() {
+  const settings = await getBusinessSettings();
   return {
-    baseFee: Number(process.env.DELIVERY_BASE_FEE ?? 100),
-    perKmFee: Number(process.env.DELIVERY_PER_KM_FEE ?? 10),
-    freeKm: Number(process.env.DELIVERY_FREE_KM ?? 5),
-    maxServiceKm: Number(process.env.DELIVERY_MAX_SERVICE_KM ?? 40),
+    baseFee: settings.deliveryBaseFee,
+    perKmFee: settings.deliveryPerKmFee,
+    freeKm: settings.deliveryFreeKm,
+    maxServiceKm: settings.deliveryMaxServiceKm,
   };
 }
 
@@ -62,7 +64,7 @@ export async function estimateDeliveryForAddress(userId, addressId) {
     lng: address.lng,
   });
 
-  const settings = getDeliverySettings();
+  const settings = await getDeliverySettings();
   const { withinServiceArea, fee } = calculateDeliveryFee(distanceKm, settings);
 
   return {

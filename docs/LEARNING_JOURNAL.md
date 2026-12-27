@@ -977,3 +977,178 @@ phases. Add to this at the end of each phase — don't rewrite history.
       what I'm actually charged.
 - [ ] I understand, in my own words, what a payment signature proves that a
       success callback alone doesn't.
+
+## Phase 9 — Admin dashboard
+
+**Concepts covered**
+- **Access control built early pays off later.** `requireRole("admin")` and
+  a `role` claim on the JWT have existed since Phase 3/4, and Phase 5's
+  product-catalogue write endpoints were admin-gated from day one — "there's
+  no UI yet" was always a frontend gap, never a security one. Phase 9 is
+  mostly *using* access control that was already real, not building it.
+- **The bootstrap problem**: an admin dashboard needs an admin account to
+  log into it, but there's no dashboard yet to create one — a circular
+  requirement. The fix isn't more code, it's accepting that the very first
+  privileged account has to be created a different way: a script run
+  directly against the database (`promoteToAdmin.js`), the same category of
+  "one-time setup step" as seeding the product catalogue.
+- **Owner-reported inventory vs. system-tracked inventory.** A fully
+  "correct" stock system would decrement on every order and handle
+  concurrent purchases racing for the last unit — real complexity, for a
+  shop that *also* sells the same physical stock in person, where the
+  website could never know about an in-store sale anyway. The simpler,
+  honest design: stock is a number the owner sets from what's actually on
+  the shelf, and the website just respects it (rejecting orders below it,
+  once tracked at all — `null` means "don't track this one").
+- **Why `null` as a default matters for not breaking existing data.** Every
+  product seeded before this phase has no `stockQuantity` in the database at
+  all. If the field's default had been `0` instead of `null`, every one of
+  those products would have instantly become "out of stock" the moment this
+  phase shipped — a real, easy-to-miss way new code can silently break old
+  data. `null` reads as "not tracked, always available," matching exactly
+  what was already true before the field existed.
+- **A singleton document**, for `BusinessSettings`: a model where there is
+  deliberately only ever one row, found with `findOne()` rather than an id
+  — appropriate when something is a single global configuration (delivery
+  pricing) rather than a collection of many things (products, orders).
+- **Moving config from env vars to a database row, without resetting it.**
+  `DELIVERY_BASE_FEE` and friends existed as env vars since Phase 7 as
+  explicit placeholders ("real pricing goes in Phase 9"). The migration
+  reads whatever those env vars already held *the first time* the new
+  settings document is created, rather than hardcoding fresh defaults — so
+  turning on the new system doesn't quietly discard a value the owner may
+  already have tuned.
+- **A caught bug worth noticing**: changing `getDeliverySettings()` from a
+  synchronous env-var read to an `async` database read, but forgetting to
+  `await` it at its one call site, would have silently broken every
+  delivery estimate (the code would receive a pending `Promise` instead of
+  real numbers, and still "work" without throwing — just compute nonsense).
+  This is exactly the kind of mistake automated tests don't always catch
+  (the existing tests only exercised the *pure* fee-calculation function
+  with a hand-built settings object) — caught here by reading the changed
+  function's one caller carefully, which is why "change a function's
+  signature, then grep every call site" is a real habit, not busywork.
+- **An audit log is append-only and side-effect-only.** `recordAuditLog()`
+  is called *after* the real action already succeeded, and its own errors
+  are swallowed rather than thrown — a failure to log a price change should
+  never be the reason the price change itself gets rolled back or blocked.
+- **Not every admin action needs the same shape of "what changed."** A price
+  change is naturally `{from, to}`; a settings change is naturally
+  `{before, after}` objects; a verification is just a note. Rather than
+  forcing one rigid schema that would need fake fields for whichever kind
+  of action doesn't use them, `AuditLog.details` is deliberately an
+  untyped/free-form field — each call site decides what's meaningful to
+  record for *that* action.
+- **Client-side route guards are UX, not security.** `AdminLayout` hides the
+  dashboard nav from non-admins so they don't even see something they can't
+  use — but if that check were buggy, removed, or bypassed entirely, no new
+  door would actually open, because every endpoint behind it independently
+  re-checks `requireRole("admin")` on the server. The frontend check is a
+  convenience layered on top of real access control, never a substitute
+  for it.
+
+**Technologies touched**
+- MongoDB aggregation pipelines (`Order.aggregate([{ $group: ... }])`) —
+  used in `customerService.listCustomers()` to compute each customer's
+  order count and total spend without keeping a manually-updated running
+  total on the `User` document (which could drift out of sync).
+
+**Files created**
+- `backend/src/scripts/promoteToAdmin.js`
+- `backend/src/models/BusinessSettings.js`, `AuditLog.js`
+- `backend/src/services/businessSettingsService.js` (+ test),
+  `auditLogService.js`, `customerService.js`
+- `backend/src/controllers/adminController.js`
+- `backend/src/routes/adminRoutes.js`
+- `frontend/src/services/adminApi.js`
+- `frontend/src/pages/admin/AdminLayout.jsx` (+ `Admin.css`),
+  `AdminProducts.jsx`, `AdminOrders.jsx`, `AdminCustomers.jsx`,
+  `AdminSettings.jsx`, `AdminAuditLog.jsx`
+
+**Files changed**
+- `backend/src/models/Product.js` — added `stockQuantity`
+- `backend/src/models/Order.js` — expanded `orderStatus` enum
+- `backend/src/services/orderService.js` (+ test) — pure `hasEnoughStock()`,
+  stock check in `buildOrderItems()`, admin `listAllOrders`/
+  `getOrderForAdmin`/`updateOrderStatus`
+- `backend/src/services/deliveryService.js` — `getDeliverySettings()` now
+  reads `BusinessSettings` instead of env vars (and is now `async`)
+- `backend/src/controllers/productController.js`, `orderController.js` —
+  admin listing handlers, audit-log calls wired into every mutation
+- `backend/src/routes/productRoutes.js`, `orderRoutes.js` — new admin routes
+- `frontend/src/App.jsx`, `components/Header.jsx` — `/admin/*` routes,
+  admin-only nav link
+
+**APIs implemented**
+- `GET /api/products/admin` (sees inactive/unverified products too)
+- `GET /api/orders/admin`, `GET /api/orders/admin/:id`,
+  `PATCH /api/orders/admin/:id/status`
+- `GET /api/admin/customers`
+- `GET /api/admin/settings`, `PATCH /api/admin/settings`
+- `GET /api/admin/audit-log`
+
+**Tests completed**
+- 8 new automated unit tests (`node --test`), all passing — 58 total:
+  `validateSettingsUpdate` (5 cases) and `hasEnoughStock` (3 cases)
+- Manual (this session): backend boots cleanly with all new routes
+  mounted; each new admin route correctly returns "Database is not
+  connected" (not a crash) with no database configured; frontend builds;
+  Playwright-verified `/admin` redirects a logged-out visitor to `/login`
+  with no console errors
+- **Not yet done, and can't be done from this session**: live-testing each
+  dashboard section against the real Atlas database and a real promoted
+  admin account — needs your own machine, same as every previous phase's
+  live-network steps
+
+**Pending learning topics (for later phases)**
+- A real delivery-person login and dashboard (Phase 10) — right now the
+  admin dashboard can move an order to "out for delivery," but there's no
+  separate account for the person actually doing the delivering
+- Whether stock ever needs to become system-tracked (automatic decrement,
+  handling concurrent orders for the last unit) if the business ever stops
+  selling the same stock in person — not needed today, worth re-asking later
+
+### Practical task (try this yourself)
+
+1. Register (or use your existing) account on the live site, then run
+   `cd backend && node src/scripts/promoteToAdmin.js your@email.com` to make
+   it an admin. Log out and back in (a fresh token is needed to pick up the
+   new role).
+2. Open `/admin` — you should now see the dashboard instead of the
+   "administrators only" message.
+3. On the **Products** tab, set a stock quantity of `0` on any one product,
+   then try adding it to your cart and checking out — confirm the order is
+   rejected with a clear message, instead of silently succeeding.
+4. On the **Settings** tab, change the base delivery fee, save, then go
+   check a delivery estimate on `/cart` — confirm the new fee is used
+   immediately (no server restart needed, because it's a database read now,
+   not an env var).
+5. On the **Audit log** tab, confirm both of the actions above (the stock
+   change and the settings change) show up, with your admin account as the
+   actor.
+
+### Interview / viva questions
+
+1. Why does `stockQuantity` default to `null` instead of `0`, and what
+   would have broken if it defaulted to `0` instead?
+2. What problem does `promoteToAdmin.js` solve that an "invite another
+   admin" button inside the dashboard itself couldn't?
+3. Why is the admin dashboard's `user.role === "admin"` check in
+   `AdminLayout` not actually what keeps a non-admin from using these
+   features?
+4. Why is `AuditLog.details` a free-form object instead of a fixed set of
+   fields shared by every logged action?
+5. What's the difference between a model like `Order` (many documents) and
+   one like `BusinessSettings` (a singleton, found with `findOne()` rather
+   than an id) — and why does that distinction matter for how each is read?
+
+### Completion checklist
+- [ ] I promoted my own account to admin and confirmed `/admin` works.
+- [ ] I set a product's stock to 0 and confirmed checkout correctly refuses
+      to order it.
+- [ ] I changed a delivery-pricing setting and confirmed it took effect on
+      the next delivery estimate without restarting anything.
+- [ ] I can see my own actions appear in the audit log.
+- [ ] I understand why stock isn't automatically reduced when an order is
+      placed, and why that's a deliberate choice for this business, not an
+      oversight.

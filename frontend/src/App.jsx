@@ -13,10 +13,15 @@ import Addresses from "./pages/Addresses.jsx";
 import Checkout from "./pages/Checkout.jsx";
 import OrderDetail from "./pages/OrderDetail.jsx";
 import Orders from "./pages/Orders.jsx";
+import AdminLayout from "./pages/admin/AdminLayout.jsx";
+import AdminProducts from "./pages/admin/AdminProducts.jsx";
+import AdminOrders from "./pages/admin/AdminOrders.jsx";
+import AdminCustomers from "./pages/admin/AdminCustomers.jsx";
+import AdminSettings from "./pages/admin/AdminSettings.jsx";
+import AdminAuditLog from "./pages/admin/AdminAuditLog.jsx";
 
 /**
- * Later phases add /admin, /delivery, etc. here — each still wrapped in
- * <Layout>.
+ * Phase 10 adds /delivery here — still wrapped in <Layout>, same as /admin.
  */
 export default function App() {
   return (
@@ -35,6 +40,14 @@ export default function App() {
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/orders/:id" element={<OrderDetail />} />
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminProducts />} />
+          <Route path="products" element={<AdminProducts />} />
+          <Route path="orders" element={<AdminOrders />} />
+          <Route path="customers" element={<AdminCustomers />} />
+          <Route path="settings" element={<AdminSettings />} />
+          <Route path="audit-log" element={<AdminAuditLog />} />
+        </Route>
       </Routes>
     </Layout>
   );

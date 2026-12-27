@@ -72,6 +72,7 @@ export default function Header() {
                   <Link to="/wishlist">Wishlist</Link>
                   <Link to="/addresses">Addresses</Link>
                   <Link to="/orders">Orders</Link>
+                  {user.role === "admin" && <Link to="/admin">Admin</Link>}
                   <span className="site-header__greeting">Hi, {user.name.split(" ")[0]}</span>
                   <button type="button" className="site-header__logout" onClick={logout}>
                     Log out

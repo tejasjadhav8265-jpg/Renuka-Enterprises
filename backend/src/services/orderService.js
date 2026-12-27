@@ -29,6 +29,15 @@ export function computeOrderTotals(items, deliveryFee) {
 }
 
 /**
+ * Pure: null means stock isn't tracked for this product, so it's always
+ * treated as available (the default, and what every product seeded before
+ * Phase 9 has — see Product.js's stockQuantity comment).
+ */
+export function hasEnoughStock(stockQuantity, requestedQuantity) {
+  return stockQuantity == null || stockQuantity >= requestedQuantity;
+}
+
+/**
  * Turns the client's cart (productId + quantity pairs only) into priced
  * order lines by re-reading each product from the database right now.
  * The client never gets to say what anything costs — if it did, editing
@@ -54,6 +63,11 @@ async function buildOrderItems(cartItems) {
     }
     if (product.sellingPrice == null) {
       throw new OrderError(`"${product.title}" doesn't have a price set yet and can't be ordered.`);
+    }
+    if (!hasEnoughStock(product.stockQuantity, quantity)) {
+      throw new OrderError(
+        `Only ${product.stockQuantity} of "${product.title}" ${product.stockQuantity === 1 ? "is" : "are"} in stock.`
+      );
     }
 
     items.push({
@@ -215,5 +229,49 @@ export async function listOrders(userId) {
 export async function getOrder(userId, orderId) {
   const order = await Order.findOne({ _id: orderId, user: userId });
   if (!order) throw new OrderError("Order not found.", 404);
+  return order;
+}
+
+const ORDER_STATUSES = ["placed", "confirmed", "out_for_delivery", "delivered", "cancelled"];
+const PAYMENT_STATUSES = ["pending", "paid", "failed"];
+
+/** Admin view — every customer's orders, not scoped to one user. */
+export async function listAllOrders({ orderStatus, paymentMethod, limit = 50 } = {}) {
+  const filter = {};
+  if (orderStatus) filter.orderStatus = orderStatus;
+  if (paymentMethod) filter.paymentMethod = paymentMethod;
+  return Order.find(filter)
+    .sort({ createdAt: -1 })
+    .limit(Math.min(limit, 200))
+    .populate("user", "name email mobile")
+    .lean();
+}
+
+export async function getOrderForAdmin(orderId) {
+  const order = await Order.findById(orderId).populate("user", "name email mobile");
+  if (!order) throw new OrderError("Order not found.", 404);
+  return order;
+}
+
+/**
+ * Admin-only: moves an order through its lifecycle, and/or marks a COD
+ * order as collected. No state-machine checks (e.g. "can't go back to
+ * placed") — this is an internal tool for the trusted business owner, who
+ * can correct a mistake by just picking a different status.
+ */
+export async function updateOrderStatus(orderId, { orderStatus, paymentStatus } = {}) {
+  if (orderStatus !== undefined && !ORDER_STATUSES.includes(orderStatus)) {
+    throw new OrderError(`orderStatus must be one of: ${ORDER_STATUSES.join(", ")}.`);
+  }
+  if (paymentStatus !== undefined && !PAYMENT_STATUSES.includes(paymentStatus)) {
+    throw new OrderError(`paymentStatus must be one of: ${PAYMENT_STATUSES.join(", ")}.`);
+  }
+
+  const order = await Order.findById(orderId);
+  if (!order) throw new OrderError("Order not found.", 404);
+
+  if (orderStatus !== undefined) order.orderStatus = orderStatus;
+  if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;
+  await order.save();
   return order;
 }
