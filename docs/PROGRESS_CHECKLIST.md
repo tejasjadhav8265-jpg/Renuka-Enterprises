@@ -230,8 +230,12 @@
 - [x] Verified: backend boots cleanly, new routes correctly return "Database
       is not connected" (not a crash) with no DB configured; frontend builds;
       Playwright confirms `/admin` redirects a logged-out visitor to `/login`
-- [ ] Not yet live-verified: promote a real account to admin and try each
-      dashboard section against the live Atlas database
+- [x] Live-verified: promoted a real account to admin, confirmed every tab
+      loads correctly (Products, Orders, Customers, Settings, Audit log);
+      changed an order's status and confirmed it persisted after a page
+      refresh; edited delivery pricing and confirmed the new values are
+      stored; set a product's stock to 0 and confirmed checkout correctly
+      refuses to order it ("Only 0 of ... are in stock.")
 
 ## Phase 10 — Delivery-person dashboard & installation
 - [ ] Not started

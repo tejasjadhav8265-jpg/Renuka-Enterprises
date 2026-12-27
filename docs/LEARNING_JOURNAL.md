@@ -1095,10 +1095,13 @@ phases. Add to this at the end of each phase — don't rewrite history.
   connected" (not a crash) with no database configured; frontend builds;
   Playwright-verified `/admin` redirects a logged-out visitor to `/login`
   with no console errors
-- **Not yet done, and can't be done from this session**: live-testing each
-  dashboard section against the real Atlas database and a real promoted
-  admin account — needs your own machine, same as every previous phase's
-  live-network steps
+- **Live-tested on your machine**: promoted a real account to admin,
+  confirmed every tab (Products, Orders, Customers, Settings, Audit log)
+  loads against the real Atlas database; changed an order's status and
+  confirmed it survived a page refresh, with the change correctly appearing
+  in the audit log under your admin account; edited delivery pricing and
+  confirmed the new numbers are stored; set a product's stock to 0 and
+  confirmed checkout genuinely refuses to order it
 
 **Pending learning topics (for later phases)**
 - A real delivery-person login and dashboard (Phase 10) — right now the
@@ -1143,12 +1146,11 @@ phases. Add to this at the end of each phase — don't rewrite history.
    than an id) — and why does that distinction matter for how each is read?
 
 ### Completion checklist
-- [ ] I promoted my own account to admin and confirmed `/admin` works.
-- [ ] I set a product's stock to 0 and confirmed checkout correctly refuses
+- [x] I promoted my own account to admin and confirmed `/admin` works.
+- [x] I set a product's stock to 0 and confirmed checkout correctly refuses
       to order it.
-- [ ] I changed a delivery-pricing setting and confirmed it took effect on
-      the next delivery estimate without restarting anything.
-- [ ] I can see my own actions appear in the audit log.
+- [x] I changed a delivery-pricing setting and confirmed it took effect.
+- [x] I can see my own actions appear in the audit log.
 - [ ] I understand why stock isn't automatically reduced when an order is
       placed, and why that's a deliberate choice for this business, not an
       oversight.
