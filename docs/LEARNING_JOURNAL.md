@@ -1154,3 +1154,180 @@ phases. Add to this at the end of each phase — don't rewrite history.
 - [ ] I understand why stock isn't automatically reduced when an order is
       placed, and why that's a deliberate choice for this business, not an
       oversight.
+
+## Phase 10 — Delivery-person dashboard & installation
+
+**Concepts covered**
+- **A narrower trust boundary than admin, enforced in code, not just UI.**
+  Admin's `updateOrderStatus()` trusts the one business owner with any
+  value. Delivery staff aren't the owner, so every change they make goes
+  through `validateDeliveryUpdate()` — a small, pure, unit-tested function
+  that returns `{valid, reason}` rather than throwing, so the controller
+  decides what HTTP status to send. It allows only `out_for_delivery`/
+  `delivered` (never `cancelled`/`placed`/`confirmed` — those are an
+  admin's calls), and only lets `paymentStatus` move to `"paid"`, and only
+  on a `paymentMethod: "cod"` order (a UPI order's paid/unpaid state comes
+  solely from Razorpay's own signature check in Phase 8 — delivery staff
+  collecting cash has nothing to do with that).
+- **Ownership checked at the query, not after fetching.** `Order.findOne({
+  _id: orderId, assignedTo: userId })` means a delivery account's request
+  for an order that isn't theirs returns "not found" — the same document
+  never even loads into memory for them to accidentally act on. Compare
+  this to Phase 6's cart logic, which uses the exact same shape of check
+  (`{ _id, user: userId }`) for a completely different reason (a customer
+  can only touch their own cart) — one general pattern, two different
+  uses.
+- **Why newly admin-created accounts can skip OTP, when customer
+  registration (Phase 4) can't.** OTP exists to prove a stranger actually
+  owns the email/phone they're registering with — nobody else can vouch
+  for them. A delivery-staff account is different: an admin is creating it
+  *for* someone they already know and have hired, which is itself the
+  proof of identity. Skipping OTP here isn't a shortcut around security;
+  it's recognizing that the thing OTP exists to establish is already
+  established a different way.
+- **Deliberately narrowing what a new endpoint can create, even though the
+  caller is trusted.** The staff-creation endpoint always sets
+  `role: "delivery"`, with no path to request `"admin"` instead, even
+  though only an admin can call it at all. The reasoning: if a compromised
+  admin account could mint more admin accounts through a normal API call,
+  the damage one breach can do grows a lot. Keeping "create another admin"
+  restricted to the same deliberate, out-of-band script as the very first
+  one (`promoteToAdmin.js`) means that door stays narrow no matter what an
+  attacker can get a web form to do.
+- **A real backward-compatibility bug, same family as Phase 9's
+  `stockQuantity` but a different mechanism.** Phase 9 taught "a schema
+  default doesn't retroactively appear in already-stored documents." This
+  phase added a sharper version of that lesson: even when a schema
+  *default* is correctly configured, `.lean()` queries skip default-filling
+  entirely, because `.lean()` means "give me the raw stored data, skip
+  building a full Mongoose document" — and default-filling is something
+  Mongoose only does while building a full document. Every order placed
+  before this phase has no `installation` key stored at all, so the
+  `.lean()`-based admin and delivery order lists would have returned
+  `installation: undefined` for every one of them, crashing the frontend
+  the moment it tried to read `order.installation.status`. The fix is a
+  small helper (`withInstallationDefault()`) applied after the `.lean()`
+  query — the lesson that generalizes: "does this schema default actually
+  apply to the *query I'm using*?" is a question worth asking every time a
+  new field is added to a model with existing data, not just the first
+  time.
+- **Optional, not automatic, installation scheduling.** Some orders (a
+  battery or small part swap) need no installer visit at all, so
+  `installation.status` starts as `"not_scheduled"` rather than assuming
+  every order needs one. Scheduling one is an admin decision (they know
+  which orders need a visit); marking it `"completed"` is something the
+  delivery person reports back from the field — two different roles, two
+  different entry points into the same field (`scheduleInstallation()` vs.
+  `completeInstallationAsDelivery()`), both ending at the same shared
+  internal helper (`finishInstallation()`) so the actual state transition
+  is written once.
+
+**Technologies touched**
+- Nothing new at the infrastructure level this phase — it's almost
+  entirely new application logic (validators, ownership-scoped queries,
+  role-scoped endpoints) built on the same Express/Mongoose/React stack as
+  every earlier phase. The one genuinely new wrinkle was the `.lean()`
+  defaults gap above.
+
+**Files created**
+- `backend/src/services/staffService.js`
+- `frontend/src/services/deliveryStaffApi.js`
+- `frontend/src/pages/delivery/DeliveryDashboard.jsx` (+ `Delivery.css`)
+- `frontend/src/pages/admin/AdminStaff.jsx`
+
+**Files changed**
+- `backend/src/models/Order.js` — added `assignedTo`, `installation`
+- `backend/src/services/orderService.js` (+ test) — `assignOrder()`,
+  `scheduleInstallation()`, `completeInstallation()`,
+  `completeInstallationAsDelivery()`, pure `validateDeliveryUpdate()`,
+  `listOrdersForDelivery()`, `updateDeliveryOrderStatus()`,
+  `withInstallationDefault()` backward-compatibility helper
+- `backend/src/controllers/adminController.js`, `orderController.js` —
+  staff + assign/installation/delivery handlers, audit-log calls
+- `backend/src/routes/adminRoutes.js`, `orderRoutes.js` — new routes
+- `frontend/src/services/adminApi.js` — staff/assign/installation requests
+- `frontend/src/pages/admin/AdminLayout.jsx`, `AdminOrders.jsx`,
+  `Admin.css` — Staff tab, assign-to/installation controls, shared badge
+  colors for installation statuses
+- `frontend/src/App.jsx`, `components/Header.jsx` — `/delivery` route,
+  delivery-only nav link
+
+**APIs implemented**
+- `GET /api/admin/staff`, `POST /api/admin/staff`
+- `PATCH /api/orders/admin/:id/assign`
+- `PATCH /api/orders/admin/:id/installation`,
+  `POST /api/orders/admin/:id/installation/complete`
+- `GET /api/orders/delivery`, `PATCH /api/orders/delivery/:id/status`,
+  `POST /api/orders/delivery/:id/installation/complete`
+
+**Tests completed**
+- 5 new automated unit tests (`node --test`), all passing — 63 total:
+  `validateDeliveryUpdate` (allowed/rejected order statuses, COD-only
+  payment confirmation, UPI orders rejected)
+- Manual (this session): backend boots cleanly with all new routes
+  mounted; each new route correctly returns "Database is not connected"
+  (not a crash) with no database configured; frontend builds;
+  Playwright-verified both `/delivery` and `/admin/staff` redirect a
+  logged-out visitor to `/login` with no console errors
+- **Live test on your machine: pending** — see the practical task below
+
+**Pending learning topics (for later phases)**
+- Notifications (Phase 11) — right now nobody is told automatically when
+  an order is assigned to them, or when it's delivered; that's the next
+  phase's job
+- Whether delivery staff will ever need to see a map/route of their day's
+  stops, if the number of daily deliveries grows enough to make a flat
+  list impractical — not needed today, worth re-asking later
+
+### Practical task (try this yourself)
+
+1. Pull the latest code, then open `/admin/staff` and create a delivery
+   staff account (pick a password you'll actually hand to that person).
+2. On `/admin/orders`, use the new "Assigned to" dropdown on one order to
+   assign it to that staff account.
+3. Log out, log back in as the delivery account (or use a private/incognito
+   window so you don't lose your admin session) — you should land on
+   `/delivery` via the "My deliveries" nav link and see exactly that one
+   order.
+4. From `/delivery`, mark it "out for delivery," then "delivered." Go back
+   to `/admin/orders` as the admin and confirm the status change is
+   visible there too — it's the same order, just two different accounts
+   touching it through two different sets of rules.
+5. Back on `/admin/orders`, schedule an installation for some order (pick
+   any date/time), then as the delivery account on `/delivery`, confirm you
+   can mark it "installation completed" — but try assigning yourself a
+   *different* order's installation date from the delivery account first,
+   and notice there's no control for that there at all (only admin can
+   schedule; delivery can only complete).
+
+### Interview / viva questions
+
+1. Why does `updateDeliveryOrderStatus()` run every change through
+   `validateDeliveryUpdate()`, when `updateOrderStatus()` (the admin
+   version) doesn't restrict its input at all?
+2. What's the difference between checking "is this order assigned to me?"
+   *after* fetching it by id, versus including `assignedTo: userId` in the
+   database query itself — and why does the second one matter for a
+   delivery account that tries to request an order that isn't theirs?
+3. Why can a newly admin-created delivery-staff account log in
+   immediately, with no OTP step, when a customer who self-registers
+   can't?
+4. The staff-creation endpoint is only reachable by an admin already. Why
+   does it still refuse to ever create another admin account, instead of
+   trusting the calling admin's judgment?
+5. What's the difference between a schema *default* existing on a model,
+   and that default actually appearing on data read back with `.lean()` —
+   and why did that difference matter for orders placed before this phase?
+
+### Completion checklist
+- [ ] I created a delivery-staff account from `/admin/staff` and gave them
+      their login details.
+- [ ] I assigned an order to that account from `/admin/orders` and
+      confirmed it showed up on their `/delivery` dashboard.
+- [ ] I updated an order's status from the delivery dashboard and confirmed
+      it's reflected on the admin side too.
+- [ ] I scheduled an installation as admin and completed it as the
+      delivery account.
+- [ ] I understand why delivery staff can only move an order to
+      "out for delivery" or "delivered," never back to "placed" or to
+      "cancelled."

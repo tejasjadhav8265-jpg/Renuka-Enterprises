@@ -43,6 +43,28 @@ export function updateOrderStatusRequest(id, input, token) {
   return apiFetch(`/orders/admin/${id}/status`, { method: "PATCH", body: input, token });
 }
 
+export function assignOrderRequest(id, deliveryUserId, token) {
+  return apiFetch(`/orders/admin/${id}/assign`, { method: "PATCH", body: { deliveryUserId }, token });
+}
+
+export function scheduleInstallationRequest(id, input, token) {
+  return apiFetch(`/orders/admin/${id}/installation`, { method: "PATCH", body: input, token });
+}
+
+export function completeInstallationRequest(id, token) {
+  return apiFetch(`/orders/admin/${id}/installation/complete`, { method: "POST", token });
+}
+
+// Delivery staff (admin manages who exists; the delivery-person dashboard
+// itself — Phase 10 — uses deliveryStaffApi.js instead)
+export function fetchDeliveryStaffRequest(token) {
+  return apiFetch("/admin/staff", { token });
+}
+
+export function createDeliveryStaffRequest(input, token) {
+  return apiFetch("/admin/staff", { method: "POST", body: input, token });
+}
+
 // Customers
 export function fetchCustomersRequest(token) {
   return apiFetch("/admin/customers", { token });

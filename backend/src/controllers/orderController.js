@@ -91,3 +91,97 @@ export async function updateOrderStatusHandler(req, res) {
     handleOrderError(res, error);
   }
 }
+
+export async function assignOrderHandler(req, res) {
+  try {
+    const order = await orderService.assignOrder(req.params.id, req.body?.deliveryUserId || null);
+    await recordAuditLog({
+      actor: req.user.sub,
+      action: "order.assigned",
+      targetType: "Order",
+      targetId: order._id,
+      details: { assignedTo: order.assignedTo },
+    });
+    res.status(200).json({ order });
+  } catch (error) {
+    handleOrderError(res, error);
+  }
+}
+
+export async function scheduleInstallationHandler(req, res) {
+  try {
+    const { scheduledFor, notes } = req.body || {};
+    const order = await orderService.scheduleInstallation(req.params.id, { scheduledFor, notes });
+    await recordAuditLog({
+      actor: req.user.sub,
+      action: "order.installation_scheduled",
+      targetType: "Order",
+      targetId: order._id,
+      details: { scheduledFor, notes },
+    });
+    res.status(200).json({ order });
+  } catch (error) {
+    handleOrderError(res, error);
+  }
+}
+
+export async function completeInstallationHandler(req, res) {
+  try {
+    const order = await orderService.completeInstallation(req.params.id);
+    await recordAuditLog({
+      actor: req.user.sub,
+      action: "order.installation_completed",
+      targetType: "Order",
+      targetId: order._id,
+      details: {},
+    });
+    res.status(200).json({ order });
+  } catch (error) {
+    handleOrderError(res, error);
+  }
+}
+
+export async function listOrdersForDeliveryHandler(req, res) {
+  try {
+    const orders = await orderService.listOrdersForDelivery(req.user.sub);
+    res.status(200).json({ orders });
+  } catch (error) {
+    handleOrderError(res, error);
+  }
+}
+
+export async function updateDeliveryOrderStatusHandler(req, res) {
+  try {
+    const { orderStatus, paymentStatus } = req.body || {};
+    const order = await orderService.updateDeliveryOrderStatus(req.user.sub, req.params.id, {
+      orderStatus,
+      paymentStatus,
+    });
+    await recordAuditLog({
+      actor: req.user.sub,
+      action: "order.status_updated_by_delivery",
+      targetType: "Order",
+      targetId: order._id,
+      details: { orderStatus, paymentStatus },
+    });
+    res.status(200).json({ order });
+  } catch (error) {
+    handleOrderError(res, error);
+  }
+}
+
+export async function completeInstallationAsDeliveryHandler(req, res) {
+  try {
+    const order = await orderService.completeInstallationAsDelivery(req.user.sub, req.params.id);
+    await recordAuditLog({
+      actor: req.user.sub,
+      action: "order.installation_completed",
+      targetType: "Order",
+      targetId: order._id,
+      details: {},
+    });
+    res.status(200).json({ order });
+  } catch (error) {
+    handleOrderError(res, error);
+  }
+}

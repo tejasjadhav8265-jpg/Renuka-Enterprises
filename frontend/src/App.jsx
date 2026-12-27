@@ -19,9 +19,12 @@ import AdminOrders from "./pages/admin/AdminOrders.jsx";
 import AdminCustomers from "./pages/admin/AdminCustomers.jsx";
 import AdminSettings from "./pages/admin/AdminSettings.jsx";
 import AdminAuditLog from "./pages/admin/AdminAuditLog.jsx";
+import AdminStaff from "./pages/admin/AdminStaff.jsx";
+import DeliveryDashboard from "./pages/delivery/DeliveryDashboard.jsx";
 
 /**
- * Phase 10 adds /delivery here — still wrapped in <Layout>, same as /admin.
+ * Phase 11 adds notification-related routes here, if any — /admin and
+ * /delivery are both already wired below, each wrapped in <Layout>.
  */
 export default function App() {
   return (
@@ -47,7 +50,9 @@ export default function App() {
           <Route path="customers" element={<AdminCustomers />} />
           <Route path="settings" element={<AdminSettings />} />
           <Route path="audit-log" element={<AdminAuditLog />} />
+          <Route path="staff" element={<AdminStaff />} />
         </Route>
+        <Route path="/delivery" element={<DeliveryDashboard />} />
       </Routes>
     </Layout>
   );

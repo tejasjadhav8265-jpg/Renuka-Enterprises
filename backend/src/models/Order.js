@@ -70,10 +70,29 @@ const orderSchema = new mongoose.Schema(
     },
 
     otpVerifiedAt: { type: Date, required: true },
+
+    // Phase 10: which delivery-staff account (role:"delivery") is handling
+    // this order. null until an admin assigns it — most orders start
+    // unassigned, assigned once the admin decides who's delivering it.
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+
+    // Not every order needs an installation visit (some are battery/part
+    // swaps a customer can do themselves), so this starts "not_scheduled"
+    // and an admin only sets a date once installation is actually needed.
+    installation: {
+      status: {
+        type: String,
+        enum: ["not_scheduled", "scheduled", "completed"],
+        default: "not_scheduled",
+      },
+      scheduledFor: { type: Date, default: null },
+      notes: { type: String, trim: true, default: "" },
+    },
   },
   { timestamps: true }
 );
 
 orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ assignedTo: 1, createdAt: -1 });
 
 export const Order = mongoose.model("Order", orderSchema);

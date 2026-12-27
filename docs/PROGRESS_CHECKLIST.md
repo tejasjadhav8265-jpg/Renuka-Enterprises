@@ -238,7 +238,47 @@
       refuses to order it ("Only 0 of ... are in stock.")
 
 ## Phase 10 — Delivery-person dashboard & installation
-- [ ] Not started
+- [x] Order model: `assignedTo` (ref to a `role: "delivery"` User, `null`
+      until an admin assigns one), `installation` (`status`
+      `not_scheduled`/`scheduled`/`completed`, `scheduledFor`, `notes`)
+- [x] Staff accounts: `staffService.createDeliveryStaff()` — admin-created,
+      pre-verified (no OTP — an admin vouches for a hired employee the
+      same way an employer hands over a work login), always role
+      `"delivery"` (never `"admin"`, even if asked — a compromised admin
+      account minting more delivery accounts is a far smaller blast
+      radius than it minting more admins)
+- [x] Order service: `assignOrder()`, `scheduleInstallation()`,
+      `completeInstallation()` (admin); `listOrdersForDelivery()`,
+      `updateDeliveryOrderStatus()`, `completeInstallationAsDelivery()`
+      (delivery-scoped, ownership-checked by querying
+      `{ assignedTo: userId }` directly); pure, unit-tested
+      `validateDeliveryUpdate()` restricts delivery staff to
+      `out_for_delivery`/`delivered` and to marking only a COD order "paid"
+- [x] Backend routes: `POST/GET /api/admin/staff`,
+      `PATCH /api/orders/admin/:id/assign`,
+      `PATCH /api/orders/admin/:id/installation`,
+      `POST /api/orders/admin/:id/installation/complete`,
+      `GET /api/orders/delivery`, `PATCH /api/orders/delivery/:id/status`,
+      `POST /api/orders/delivery/:id/installation/complete` — audit-logged
+      the same way every Phase 9 admin mutation is
+- [x] Frontend: `/delivery` dashboard (assigned orders, mark out-for-
+      delivery/delivered, collect COD cash, mark installation completed) for
+      `role: "delivery"` accounts; `/admin/staff` tab (create + list
+      delivery staff); `/admin/orders` extended with an "assign to" dropdown
+      and installation scheduling controls
+- [x] Backward-compatibility fix: `.lean()` order queries don't get
+      Mongoose's schema defaults, so every pre-Phase-10 order (no
+      `installation` field stored at all) would have come back with
+      `installation: undefined` and crashed the frontend —
+      `withInstallationDefault()` backfills it for both `.lean()`-based
+      list endpoints
+- [x] Unit tests: `validateDeliveryUpdate` cases added to
+      `orderService.test.js` (5) — backend test count 58 → 63
+- [x] Verified: backend boots cleanly, new routes correctly return "Database
+      is not connected" (not a crash) with no DB configured; frontend
+      builds; Playwright confirms both `/delivery` and `/admin/staff`
+      redirect a logged-out visitor to `/login`, no console errors
+- [ ] Live-verified on your machine — pending
 
 ## Phase 11 — Notifications & future integration architecture
 - [ ] Not started

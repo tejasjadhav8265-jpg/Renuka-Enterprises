@@ -131,7 +131,8 @@
 
 .admin-badge--verified,
 .admin-badge--paid,
-.admin-badge--delivered {
+.admin-badge--delivered,
+.admin-badge--completed {
   color: #1a7f37;
 }
 
@@ -147,8 +148,13 @@
 }
 
 .admin-badge--confirmed,
-.admin-badge--out_for_delivery {
+.admin-badge--out_for_delivery,
+.admin-badge--scheduled {
   color: var(--color-navy);
+}
+
+.admin-badge--not_scheduled {
+  color: var(--color-text-muted);
 }
 
 .admin-form {

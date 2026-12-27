@@ -397,14 +397,69 @@ Google Maps key) — with no real values. This is a common convention: `.env.exa
 committed to Git so anyone (including future-you) knows what to configure; the real
 `.env` file (with actual secrets) is listed in `.gitignore` and never committed.
 
+## 6h. Delivery-person dashboard & installation (Phase 10)
+
+- **Delivery staff get a narrower trust boundary than admin, enforced in
+  code.** Admin's `updateOrderStatus()` accepts any `orderStatus`/
+  `paymentStatus` value, because it's one trusted owner correcting their
+  own mistakes. Delivery staff are not the owner, so
+  `updateDeliveryOrderStatus()` runs every change through a pure, exported,
+  unit-tested validator (`validateDeliveryUpdate()`): `orderStatus` can
+  only move to `out_for_delivery` or `delivered` (never `cancelled`,
+  `placed`, or `confirmed` — only an admin reverses or confirms an order),
+  and `paymentStatus` can only be set to `"paid"`, and only on a
+  `paymentMethod: "cod"` order (a UPI order's payment status is decided
+  solely by Razorpay's signature verification — Phase 8 — and delivery
+  staff never touch it).
+- **Ownership is checked at the database query, not after the fact.**
+  `listOrdersForDelivery()` and `updateDeliveryOrderStatus()` both filter
+  by `{ assignedTo: userId }` directly in the `Order.findOne`/`find` call —
+  a delivery account can't even *see* an order's data, let alone change
+  it, if it isn't assigned to them. This is the same pattern as Phase 6's
+  cart ownership checks, just on a different field.
+- **Admin-created staff accounts skip the OTP flow entirely, on purpose.**
+  `staffService.createDeliveryStaff()` sets `emailVerified`, `mobileVerified`,
+  and `active` to `true` immediately at creation — no code sent, nothing to
+  wait on. The trust basis is different from customer self-registration
+  (Phase 4): there, a stranger is proving they own an email/phone. Here, an
+  admin is personally vouching for someone they hired, the same basis an
+  employer has when handing someone a work login directly.
+- **The staff-creation endpoint can only ever create role `"delivery"`,
+  never `"admin"`,** even though the admin calling it could ask for
+  anything. If it could mint more admins, a single compromised admin
+  account would turn into "the attacker can create as many admin accounts
+  as they like" — a materially worse blast radius than "they can create
+  delivery accounts." Creating a *second* admin still requires the same
+  deliberate, out-of-band step as the first one (`promoteToAdmin.js`), on
+  purpose.
+- **`.lean()` queries don't get Mongoose's schema defaults — a real bug
+  this phase had to account for.** Every order placed before Phase 10 has
+  no `installation` field at all in MongoDB. A plain `Order.findById()`
+  fills in the schema's nested defaults when it hydrates the document into
+  a full Mongoose object, but `.lean()` (used by the admin and delivery
+  order-listing endpoints, for speed) returns exactly what's stored, with
+  no default-filling. Both `.lean()`-based list functions now explicitly
+  backfill a missing `installation` object
+  (`withInstallationDefault()`) so old and new orders look identical over
+  the API — the same category of bug as Phase 9's `stockQuantity`
+  default, caught the same way: by asking "what does an *old* document
+  actually have stored?" before trusting a schema default to appear.
+- **Installation scheduling is optional, not automatic.** Not every order
+  needs an installer visit (a battery swap a customer can do themselves
+  doesn't), so `installation.status` starts `"not_scheduled"` and an admin
+  only sets a date when a visit is actually needed. A delivery account can
+  mark a *scheduled* installation `"completed"` (`completeInstallationAsDelivery`,
+  ownership-checked the same way as status updates), but can't schedule
+  one in the first place — scheduling is a business decision, completing
+  one is a field report.
+
 ## 7. What's deliberately *not* built yet
 
-As of Phase 9: no delivery-person dashboard (so there's still nowhere for
-delivery staff themselves to see an assigned order or update its status —
-the admin dashboard can move an order to "out for delivery," but there's
-no separate login for the person actually driving it), no product photos,
-no payment webhooks (see §6f), no automatic stock decrement (see §6g). Building these now — before
-the foundations are explained and tested — would violate the "no
-uncontrolled, all-at-once generation" instruction and would leave you with
-code you don't understand. Each phase in [`ROADMAP.md`](ROADMAP.md) adds
-exactly one working layer.
+As of Phase 10: no product photos, no payment webhooks (see §6f), no
+automatic stock decrement (see §6g), no way for delivery staff to see a
+map or route of their day's deliveries (just a flat list — routing/
+optimization isn't in the master prompt's scope). Building more than this
+now — before the foundations are explained and tested — would violate the
+"no uncontrolled, all-at-once generation" instruction and would leave you
+with code you don't understand. Each phase in [`ROADMAP.md`](ROADMAP.md)
+adds exactly one working layer.

@@ -235,20 +235,38 @@ export async function getOrder(userId, orderId) {
 const ORDER_STATUSES = ["placed", "confirmed", "out_for_delivery", "delivered", "cancelled"];
 const PAYMENT_STATUSES = ["pending", "paid", "failed"];
 
+// .lean() returns exactly what's stored in MongoDB, with none of Mongoose's
+// usual "fill in schema defaults for a missing field" behavior — so any
+// order placed before Phase 10 (which has no `installation` key at all in
+// the database) would come back with `installation: undefined` from a
+// .lean() query, crashing the frontend's `order.installation.status`. Every
+// *non*-lean read (getOrder, getOrderForAdmin, etc.) doesn't need this,
+// since Mongoose does apply nested defaults when hydrating a full document.
+function withInstallationDefault(order) {
+  if (!order.installation) {
+    order.installation = { status: "not_scheduled", scheduledFor: null, notes: "" };
+  }
+  return order;
+}
+
 /** Admin view — every customer's orders, not scoped to one user. */
 export async function listAllOrders({ orderStatus, paymentMethod, limit = 50 } = {}) {
   const filter = {};
   if (orderStatus) filter.orderStatus = orderStatus;
   if (paymentMethod) filter.paymentMethod = paymentMethod;
-  return Order.find(filter)
+  const orders = await Order.find(filter)
     .sort({ createdAt: -1 })
     .limit(Math.min(limit, 200))
     .populate("user", "name email mobile")
+    .populate("assignedTo", "name mobile")
     .lean();
+  return orders.map(withInstallationDefault);
 }
 
 export async function getOrderForAdmin(orderId) {
-  const order = await Order.findById(orderId).populate("user", "name email mobile");
+  const order = await Order.findById(orderId)
+    .populate("user", "name email mobile")
+    .populate("assignedTo", "name mobile");
   if (!order) throw new OrderError("Order not found.", 404);
   return order;
 }
@@ -269,6 +287,103 @@ export async function updateOrderStatus(orderId, { orderStatus, paymentStatus } 
 
   const order = await Order.findById(orderId);
   if (!order) throw new OrderError("Order not found.", 404);
+
+  if (orderStatus !== undefined) order.orderStatus = orderStatus;
+  if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;
+  await order.save();
+  return order;
+}
+
+/** Admin-only: assigns (or unassigns, with deliveryUserId null) an order to a delivery-staff account. */
+export async function assignOrder(orderId, deliveryUserId) {
+  const order = await Order.findById(orderId);
+  if (!order) throw new OrderError("Order not found.", 404);
+
+  if (deliveryUserId) {
+    const staff = await User.findOne({ _id: deliveryUserId, role: "delivery" });
+    if (!staff) throw new OrderError("That account isn't a delivery-staff account.", 422);
+  }
+
+  order.assignedTo = deliveryUserId || null;
+  await order.save();
+  return order;
+}
+
+/** Admin-only: sets or reschedules an installation visit. */
+export async function scheduleInstallation(orderId, { scheduledFor, notes } = {}) {
+  const order = await Order.findById(orderId);
+  if (!order) throw new OrderError("Order not found.", 404);
+
+  const date = new Date(scheduledFor);
+  if (!scheduledFor || Number.isNaN(date.getTime())) {
+    throw new OrderError("A valid installation date/time is required.");
+  }
+
+  order.installation.status = "scheduled";
+  order.installation.scheduledFor = date;
+  if (notes !== undefined) order.installation.notes = notes;
+  await order.save();
+  return order;
+}
+
+async function finishInstallation(order) {
+  if (order.installation.status !== "scheduled") {
+    throw new OrderError("Installation must be scheduled before it can be marked completed.");
+  }
+  order.installation.status = "completed";
+  await order.save();
+  return order;
+}
+
+export async function completeInstallation(orderId) {
+  const order = await Order.findById(orderId);
+  if (!order) throw new OrderError("Order not found.", 404);
+  return finishInstallation(order);
+}
+
+export async function completeInstallationAsDelivery(userId, orderId) {
+  const order = await Order.findOne({ _id: orderId, assignedTo: userId });
+  if (!order) throw new OrderError("Order not found, or it isn't assigned to you.", 404);
+  return finishInstallation(order);
+}
+
+const DELIVERY_ALLOWED_ORDER_STATUSES = ["out_for_delivery", "delivered"];
+
+/**
+ * Pure: delivery staff get a narrower set of moves than admin — they can
+ * move an order forward and collect COD cash, but can't cancel an order,
+ * reopen a delivered one, or touch a UPI payment's status (that's governed
+ * only by Razorpay's own signature verification, never a manual edit).
+ */
+export function validateDeliveryUpdate({ orderStatus, paymentStatus, paymentMethod }) {
+  if (orderStatus !== undefined && !DELIVERY_ALLOWED_ORDER_STATUSES.includes(orderStatus)) {
+    return {
+      valid: false,
+      reason: `Delivery staff can only set orderStatus to: ${DELIVERY_ALLOWED_ORDER_STATUSES.join(", ")}.`,
+    };
+  }
+  if (paymentStatus !== undefined) {
+    if (paymentStatus !== "paid") {
+      return { valid: false, reason: 'Delivery staff can only mark paymentStatus "paid" (collecting COD cash).' };
+    }
+    if (paymentMethod !== "cod") {
+      return { valid: false, reason: "Only Cash on Delivery orders' payment status can be updated this way." };
+    }
+  }
+  return { valid: true };
+}
+
+export async function listOrdersForDelivery(userId) {
+  const orders = await Order.find({ assignedTo: userId }).sort({ createdAt: -1 }).lean();
+  return orders.map(withInstallationDefault);
+}
+
+export async function updateDeliveryOrderStatus(userId, orderId, { orderStatus, paymentStatus } = {}) {
+  const order = await Order.findOne({ _id: orderId, assignedTo: userId });
+  if (!order) throw new OrderError("Order not found, or it isn't assigned to you.", 404);
+
+  const check = validateDeliveryUpdate({ orderStatus, paymentStatus, paymentMethod: order.paymentMethod });
+  if (!check.valid) throw new OrderError(check.reason);
 
   if (orderStatus !== undefined) order.orderStatus = orderStatus;
   if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;

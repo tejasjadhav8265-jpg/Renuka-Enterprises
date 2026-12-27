@@ -1,0 +1,85 @@
+.delivery-page {
+  padding: var(--space-6) 0;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.delivery-page h1 {
+  color: var(--color-navy);
+  margin-bottom: var(--space-4);
+}
+
+.delivery-page--denied {
+  text-align: center;
+}
+
+.delivery-page__error {
+  background: #fdecea;
+  color: #9b1c1c;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-4);
+}
+
+.delivery-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.delivery-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.delivery-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.delivery-card__address {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-2);
+}
+
+.delivery-card__items {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.delivery-card__total,
+.delivery-card__payment,
+.delivery-card__installation {
+  font-size: var(--font-size-sm);
+  margin: var(--space-1) 0;
+}
+
+.delivery-card__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+.delivery-card__actions button {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-navy);
+  color: var(--color-white);
+  cursor: pointer;
+}
+
+.delivery-card__actions button:hover {
+  background: var(--color-navy-dark);
+}

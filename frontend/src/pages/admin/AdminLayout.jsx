@@ -29,6 +29,7 @@ export default function AdminLayout() {
     { to: "/admin/customers", label: "Customers" },
     { to: "/admin/settings", label: "Settings" },
     { to: "/admin/audit-log", label: "Audit log" },
+    { to: "/admin/staff", label: "Staff" },
   ];
 
   return (
