@@ -1435,7 +1435,15 @@ phases. Add to this at the end of each phase — don't rewrite history.
   formatting, staff-account-created content, order-assigned content)
 - Manual (this session): backend boots cleanly with the new imports; all
   71 tests pass
-- **Live test on your machine: pending** — see the practical task below
+- **Live-tested on your machine**: placed a COD order and confirmed the
+  "order confirmed" email+SMS logged correctly with the right items/total;
+  moved the order through `out_for_delivery` and `delivered` and confirmed
+  a fresh, correctly worded notification each time; created a new
+  delivery-staff account and confirmed their login-credentials email
+  logged with the right email/password; assigned two orders to that
+  account and confirmed an "order assigned" notification for each;
+  scheduled an installation and confirmed the date/time appeared correctly
+  formatted (`30 Dec 2026, 1:54 pm`) in both the email and SMS text
 
 **Pending learning topics (for later phases)**
 - Order-cancelled and payment-failed notifications — deliberately left out
@@ -1485,11 +1493,11 @@ phases. Add to this at the end of each phase — don't rewrite history.
    files would need to change, and which ones specifically *wouldn't*?
 
 ### Completion checklist
-- [ ] I placed a COD order and saw a confirmation notification logged to
+- [x] I placed a COD order and saw a confirmation notification logged to
       the backend console.
-- [ ] I changed an order's status to out-for-delivery/delivered and saw a
+- [x] I changed an order's status to out-for-delivery/delivered and saw a
       new notification each time.
-- [ ] I created a delivery-staff account and saw their credentials
+- [x] I created a delivery-staff account and saw their credentials
       notification logged to the console.
 - [ ] I understand why a notification failure should never block or undo
       the action it's reporting on.

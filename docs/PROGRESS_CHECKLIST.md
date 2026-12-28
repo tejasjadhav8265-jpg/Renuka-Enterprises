@@ -315,7 +315,14 @@
       functions) — backend test count 63 → 71
 - [x] Verified: backend boots cleanly with the new imports; all 71 tests
       pass
-- [ ] Live-verified on your machine — pending
+- [x] Live-verified: placed a COD order and confirmed the "order confirmed"
+      email+SMS logged correctly; moved it through `out_for_delivery` and
+      `delivered` and confirmed a fresh notification each time; created a
+      new delivery-staff account and confirmed their login-credentials
+      email logged; assigned two orders to that account and confirmed an
+      "order assigned" notification for each; scheduled an installation
+      and confirmed the date/time appeared correctly formatted in both
+      the email and SMS text
 
 ## Phase 12 — Security, testing & performance
 - [ ] Not started
