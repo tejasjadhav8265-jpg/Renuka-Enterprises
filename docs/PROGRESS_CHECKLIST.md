@@ -357,7 +357,16 @@
       (`helmet`, `express-rate-limit`); all 76 tests pass; live-tested
       the security headers, the clean JSON error response, and the rate
       limiter actually triggering at its configured threshold
-- [ ] Live-verified on your machine — pending
+- [x] Live-verified on your machine: pulled and installed cleanly (one
+      follow-up fix needed — `express-rate-limit`'s default export was
+      deprecated, switched to its named export, re-verified); backend
+      boots with no warnings; browsing/login/cart all still worked
+      normally; confirmed all the new security headers in DevTools
+      (including `Ratelimit-Remaining`, proving the limiter is actively
+      counting requests); confirmed a malformed login request now returns
+      a clean JSON error instead of a stack trace; confirmed the exact
+      ReDoS pattern that took 10+ seconds before the fix now resolves in
+      93ms
 
 ## Phase 13 — Deployment preparation & launch
 - [ ] Not started

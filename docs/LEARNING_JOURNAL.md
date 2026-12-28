@@ -1614,7 +1614,17 @@ phases. Add to this at the end of each phase — don't rewrite history.
   5-request limit and confirmed attempts 6–8 returned `429`
 - `npm audit` run on both `frontend` and `backend` — 0 vulnerabilities in
   production dependencies on either side
-- **Live test on your machine: pending** — see the practical task below
+- **Live-tested on your machine**: pulled the code, ran `npm install`
+  (caught and fixed one follow-up issue live — `express-rate-limit`'s
+  default export is deprecated, switched to the named export, re-verified
+  the warning was gone); backend booted cleanly with MongoDB connected;
+  browsing, login, and cart all confirmed working exactly as before;
+  confirmed every new security header in DevTools' Network tab, including
+  `Ratelimit-Remaining` (proving the rate limiter is actively counting
+  real requests); confirmed a malformed login request now returns a clean
+  `{"error":"Invalid JSON in request body."}` instead of a stack trace;
+  confirmed the exact ReDoS pattern this session had measured at 10+
+  seconds before the fix now resolves in 93ms
 
 **Pending learning topics (for later phases)**
 - Express's `trust proxy` setting — rate limiting here keys off `req.ip`,
@@ -1663,10 +1673,10 @@ phases. Add to this at the end of each phase — don't rewrite history.
    though it was explicitly flagged as a review item?
 
 ### Completion checklist
-- [ ] I pulled the latest code and confirmed the site still works exactly
+- [x] I pulled the latest code and confirmed the site still works exactly
       as before.
-- [ ] I saw the new security headers in my browser's Network tab.
-- [ ] I ran the malformed-JSON `curl` command and saw the clean error
+- [x] I saw the new security headers in my browser's Network tab.
+- [x] I ran the malformed-JSON `curl` command and saw the clean error
       response instead of a stack trace.
 - [ ] I understand why the product-search ReDoS was exploitable without
       any login, and why escaping the input (not "writing a safer regex")
