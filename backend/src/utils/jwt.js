@@ -18,14 +18,16 @@ export function signToken(user) {
   return jwt.sign(
     { sub: user._id.toString(), role: user.role },
     getSecret(),
-    { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
+    { expiresIn: process.env.JWT_EXPIRES_IN || "7d", algorithm: "HS256" }
   );
 }
 
 /**
  * Verifies a token's signature and expiry. Throws if invalid/expired —
  * callers (authMiddleware) are expected to catch that and respond 401.
+ * `algorithms` is pinned explicitly (defense in depth against algorithm-
+ * confusion attacks) rather than left to jsonwebtoken's own inference.
  */
 export function verifyToken(token) {
-  return jwt.verify(token, getSecret());
+  return jwt.verify(token, getSecret(), { algorithms: ["HS256"] });
 }

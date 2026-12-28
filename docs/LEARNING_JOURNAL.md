@@ -1501,3 +1501,173 @@ phases. Add to this at the end of each phase — don't rewrite history.
       notification logged to the console.
 - [ ] I understand why a notification failure should never block or undo
       the action it's reporting on.
+
+## Phase 12 — Security, testing & performance
+
+**Concepts covered**
+- **A security review finds concrete, exploitable problems — it isn't a
+  checklist of generic best practices applied blindly.** This phase could
+  have been "add helmet, add rate limiting, call it done." Instead, the
+  actual backend was read line by line looking for places user input
+  reaches something dangerous, and one genuinely serious bug was found
+  this way: the product search filter (`GET /api/products?brand=...`)
+  built a MongoDB regex directly from the query string. That's not a
+  security problem in the abstract — it's a problem *because* a crafted
+  value like `(a+)+$` is a real "ReDoS" (regex denial-of-service) pattern,
+  and this was proven empirically in this session (a 36-character string
+  took over 10 seconds against the unescaped pattern, and the same request
+  needs no login at all). "OWASP hardening" only means something once you
+  can point at the exact line and the exact exploit.
+- **ReDoS (catastrophic backtracking) — why some regex patterns are
+  dangerous and how escaping defuses them.** A regex engine backtracks
+  when a pattern could match a string in more than one way; nested
+  quantifiers like `(a+)+` create exponentially many ways to fail to
+  match, and the engine tries all of them. `escapeRegExp()` turns every
+  regex-special character (`.`, `*`, `+`, `(`, etc.) into its literal,
+  escaped form, so user input can only ever match itself — never be
+  interpreted as a pattern at all. The fix isn't "use a safer regex," it's
+  "don't let user input become a regex in the first place."
+- **Error-handling middleware in Express runs by signature, not by
+  position in the list.** A function with four parameters —
+  `(err, req, res, next)` — is treated specially: Express skips every
+  ordinary (3-parameter) middleware and jumps straight to the next
+  4-parameter one whenever something calls `next(err)`. That's why
+  `jsonParseErrorHandler` can sit right after `express.json()` and still
+  correctly catch its errors even though `finalErrorHandler` is registered
+  much later, after every route — the error "jumps" past all the
+  non-error middleware in between.
+- **Never let an error object's own message reach the client.** The
+  default behavior that was found and fixed — Express's built-in error
+  page including a full stack trace with absolute file paths — is a
+  classic case of forgetting that `error.message` and `error.stack` are
+  written for a developer reading server logs, not for whoever happens to
+  send a malformed request. The fix pattern is the same one this project
+  already used in `authController.js`'s `handleAuthError()`: catch the
+  real error, log it server-side, and always return a hand-written,
+  generic message to the client.
+- **Defense-in-depth isn't "fixing a vulnerability twice" — it's reducing
+  how many separate things have to go right.** JWT verification here was
+  never actually exploitable (a plain-string secret only works with HMAC
+  algorithms), but pinning `algorithms: ["HS256"]` explicitly means a
+  future code change can't accidentally weaken it without the tests
+  failing first. Rate limiting works the same way: the ReDoS fix alone
+  would have stopped the attack, but the general rate limiter is a second,
+  independent reason any single bad request can't be fired at the server
+  without limit.
+- **A security review also has to say what it chose *not* to change, and
+  why.** Rewriting the whole auth flow to httpOnly cookies, forcing a
+  breaking `nodemon` downgrade for a dev-only finding, or adding
+  pagination to a 30-SKU catalogue would all technically be "more secure"
+  in isolation — but none of them fix a problem that currently exists in
+  this app, and each has a real cost (a cookie-based auth flow needs CSRF
+  protection it doesn't have today; a forced downgrade risks breaking the
+  dev workflow for a finding that isn't reachable by an attacker). Every
+  item in `docs/SECURITY.md`'s "reviewed and left as-is" section was
+  looked at and rejected on purpose, not skipped.
+
+**Technologies touched**
+- `helmet` — one line (`app.use(helmet())`) that sets ~10 standard
+  security headers (`Content-Security-Policy`, `Strict-Transport-Security`,
+  `X-Content-Type-Options`, etc.) and removes the `X-Powered-By: Express`
+  header that otherwise tells every visitor exactly what to target.
+- `express-rate-limit` — in-memory per-IP request counting with a sliding
+  window; returns `429 Too Many Requests` once a configured limit is hit.
+  (In-memory means the count resets if the server restarts, and doesn't
+  share state across multiple server instances — fine for this app's
+  current single-instance deployment; a shared store like Redis would be
+  the next step if that ever changes.)
+
+**Files created**
+- `backend/src/utils/regex.js` (+ test) — `escapeRegExp()`
+- `backend/src/middleware/rateLimiters.js` — `generalLimiter`, `authLimiter`
+- `backend/src/middleware/errorHandler.js` — `jsonParseErrorHandler`,
+  `finalErrorHandler`
+- `docs/SECURITY.md` — the full review writeup
+
+**Files changed**
+- `backend/src/services/productService.js` — `listProducts()`'s brand
+  filter now escapes its input
+- `backend/src/app.js` — wired in `helmet()`, both rate limiters, and
+  both new error handlers
+- `backend/src/utils/jwt.js` — pinned `algorithm`/`algorithms: ["HS256"]`
+  explicitly in both `signToken()` and `verifyToken()`
+- `backend/src/services/authService.js` — `loginUser()` now type-checks
+  `email`/`password` before using them
+- `backend/.env.example` — added `RATE_LIMIT_WINDOW_MINUTES`,
+  `RATE_LIMIT_MAX_GENERAL`, `RATE_LIMIT_MAX_AUTH`
+- `backend/package.json` — added `helmet`, `express-rate-limit`
+
+**APIs implemented**
+- None new — this phase hardens existing endpoints, it doesn't add routes.
+
+**Tests completed**
+- 5 new tests in `regex.test.js` (plain string unaffected, metacharacters
+  treated literally, the exact ReDoS pattern proven inert, every claimed
+  special character covered) + 1 new test in `jwt.test.js` (a hand-crafted
+  `alg: "none"` forged token is rejected) — 76 total, all passing
+- Manual, this session: empirically timed the ReDoS pattern before
+  (10+ seconds, had to be killed with a timeout) and after the fix
+  (2ms); booted the server and confirmed via `curl` that security headers
+  are present, `X-Powered-By` is gone, and a malformed JSON body now
+  returns a clean `{"error":"Invalid JSON in request body."}` instead of
+  an HTML page with a stack trace; fired 8 login attempts against a
+  5-request limit and confirmed attempts 6–8 returned `429`
+- `npm audit` run on both `frontend` and `backend` — 0 vulnerabilities in
+  production dependencies on either side
+- **Live test on your machine: pending** — see the practical task below
+
+**Pending learning topics (for later phases)**
+- Express's `trust proxy` setting — rate limiting here keys off `req.ip`,
+  which is only accurate once the app sits behind a real reverse proxy
+  with this configured correctly; deferred to Phase 13, which knows the
+  real deployment topology
+- A third-party security audit or real penetration test before customer
+  payments go live for real (this was a focused internal review, useful
+  but not a substitute)
+- Automated security scanning as a CI gate (`npm audit`, dependency
+  update bots) — there's no CI pipeline yet to add it to
+
+### Practical task (try this yourself)
+
+1. Pull the latest code, `cd backend && npm install` (picks up `helmet`
+   and `express-rate-limit`), then start the backend as usual.
+2. Browse the storefront normally — products, cart, login, checkout —
+   and confirm nothing looks or behaves differently. This phase changes
+   *defenses*, not behavior, so a working site before this phase should
+   still work exactly the same way after it.
+3. Open your browser's DevTools → Network tab, click any API request, and
+   look at the Response Headers. You should see `content-security-policy`,
+   `x-content-type-options`, `strict-transport-security`, and others that
+   weren't there before — and no more `x-powered-by: Express`.
+4. From a terminal, try: `curl -i -X POST http://localhost:5000/api/auth/login -H "Content-Type: application/json" -d '{bad json'`
+   — confirm you get back `{"error":"Invalid JSON in request body."}`,
+   not an HTML page.
+5. Optional, to see the rate limiter fire: run the same login `curl`
+   command (with valid-looking JSON this time, any email/password) more
+   than 20 times in under a minute — confirm the later attempts return
+   `429 Too many attempts...`.
+
+### Interview / viva questions
+
+1. What makes `new RegExp(userInput)` dangerous even if the resulting
+   pattern is never shown back to the user?
+2. Why does `jsonParseErrorHandler` work even though it's registered
+   before most of the app's routes, not after them?
+3. Why is OTP's own rate limiting (from Phase 4) not enough to protect
+   the password-login endpoint, even though they're both "login" in a
+   sense?
+4. What's the difference between fixing something because it's
+   exploitable versus fixing it for "defense in depth" — and why did this
+   phase do both?
+5. Why wasn't the JWT-in-localStorage tradeoff changed in this phase, even
+   though it was explicitly flagged as a review item?
+
+### Completion checklist
+- [ ] I pulled the latest code and confirmed the site still works exactly
+      as before.
+- [ ] I saw the new security headers in my browser's Network tab.
+- [ ] I ran the malformed-JSON `curl` command and saw the clean error
+      response instead of a stack trace.
+- [ ] I understand why the product-search ReDoS was exploitable without
+      any login, and why escaping the input (not "writing a safer regex")
+      is the actual fix.

@@ -502,9 +502,41 @@ committed to Git so anyone (including future-you) knows what to configure; the r
   that same admin just typed into a form they control isn't a new trust
   boundary, just saving the admin a manual step.
 
+## 6j. Security review (Phase 12)
+
+A real security review of the backend — not a checklist exercise, an
+actual search for exploitable problems and a fix for each one found. Full
+writeup, including exact findings, fixes, and what was deliberately left
+as-is with reasoning, lives in [`SECURITY.md`](SECURITY.md); summary:
+
+- **Fixed**: an unauthenticated ReDoS (regex denial-of-service) in the
+  public product-search filter — `backend/src/utils/regex.js`'s
+  `escapeRegExp()`, used in `productService.listProducts()`.
+- **Fixed**: stack traces (with absolute server file paths) leaking to any
+  client on a malformed request — `backend/src/middleware/errorHandler.js`.
+- **Fixed**: no rate limiting on login/register, unlike OTP (which already
+  rate-limits itself) — `backend/src/middleware/rateLimiters.js`
+  (`express-rate-limit`), env-configurable like Phase 4's OTP thresholds.
+- **Fixed**: missing security headers and a leaked `X-Powered-By` — one
+  `helmet()` call in `app.js`.
+- **Fixed, defense-in-depth**: JWT verification now pins `algorithms:
+  ["HS256"]` explicitly rather than relying on the library's inference;
+  login now type-checks its input before using it.
+- **Reviewed, left as-is**: JWT-in-`localStorage` (Phase 3's tradeoff,
+  reconfirmed — no XSS vector found that would make it a live risk);
+  CSRF (not applicable — auth uses a Bearer header, not cookies); `npm
+  audit` (clean on both frontend/backend production dependencies; one
+  pre-existing dev-only `nodemon` finding, not reachable by a remote
+  attacker, left rather than force a breaking downgrade); database
+  indexes and query shape (already solid — unique constraints enforced at
+  the schema level, admin lists already bound their `limit`).
+- Deferred to Phase 13 (needs the real deployment topology to configure
+  correctly): Express's `trust proxy` setting, which rate limiting's
+  per-IP keying depends on once the app sits behind a real reverse proxy.
+
 ## 7. What's deliberately *not* built yet
 
-As of Phase 11: no product photos, no payment webhooks (see §6f), no
+As of Phase 12: no product photos, no payment webhooks (see §6f), no
 automatic stock decrement (see §6g), no way for delivery staff to see a
 map or route of their day's deliveries (just a flat list — routing/
 optimization isn't in the master prompt's scope), no notification for an

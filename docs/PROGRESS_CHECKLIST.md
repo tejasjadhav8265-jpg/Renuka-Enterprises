@@ -325,7 +325,39 @@
       the email and SMS text
 
 ## Phase 12 — Security, testing & performance
-- [ ] Not started
+- [x] Reviewed the whole backend for real, exploitable problems — not a
+      generic checklist — and fixed what was found. Full writeup in
+      `docs/SECURITY.md`.
+- [x] **Fixed (critical)**: unauthenticated ReDoS in the public product
+      search filter (`GET /api/products?brand=...` built an unescaped
+      regex from user input) — `utils/regex.js`'s `escapeRegExp()`,
+      empirically confirmed: the same malicious pattern went from a 10+
+      second hang to 2ms once escaped
+- [x] **Fixed (high)**: a malformed request body leaked a full server
+      stack trace with absolute file paths to any client, no auth needed
+      — `middleware/errorHandler.js` (JSON-parse error handler + a
+      last-resort catch-all, both returning clean generic JSON)
+- [x] **Fixed (medium)**: no rate limiting on login/register — unlike
+      OTP, which already rate-limits itself — `middleware/rateLimiters.js`
+      (`express-rate-limit`, env-configurable); live-tested: the 6th
+      login attempt within the window correctly returned `429`
+- [x] **Fixed (medium)**: missing security headers + leaked
+      `X-Powered-By` — one `helmet()` call in `app.js`
+- [x] **Fixed (low, defense-in-depth)**: JWT verification now pins
+      `algorithms: ["HS256"]` explicitly; login now type-checks its input
+      before using it
+- [x] Reviewed and left as-is, with reasoning recorded in
+      `docs/SECURITY.md`: JWT-in-localStorage, CSRF (not applicable),
+      `npm audit` (clean except one pre-existing dev-only `nodemon`
+      finding), database indexes/query shape (already solid)
+- [x] Unit tests: `regex.test.js` (5 cases, including the exact ReDoS
+      pattern) + one new `jwt.test.js` case (rejects an `alg: "none"`
+      forged token) — backend test count 71 → 76
+- [x] Verified: backend boots cleanly with the new dependencies
+      (`helmet`, `express-rate-limit`); all 76 tests pass; live-tested
+      the security headers, the clean JSON error response, and the rate
+      limiter actually triggering at its configured threshold
+- [ ] Live-verified on your machine — pending
 
 ## Phase 13 — Deployment preparation & launch
 - [ ] Not started

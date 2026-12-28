@@ -22,6 +22,18 @@ test("verifyToken rejects a tampered token", () => {
   assert.throws(() => verifyToken(tampered));
 });
 
+test("verifyToken rejects a token with alg \"none\" (algorithm-confusion defense)", () => {
+  // Hand-crafted token: header claims no signature is needed. If verifyToken
+  // didn't pin `algorithms: ["HS256"]`, some JWT libraries can be tricked
+  // into accepting this as valid with no signature check at all.
+  const header = Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ sub: "attacker", role: "admin" })).toString(
+    "base64url"
+  );
+  const forgedToken = `${header}.${payload}.`;
+  assert.throws(() => verifyToken(forgedToken));
+});
+
 test("signToken throws a clear error when JWT_SECRET is missing", () => {
   const original = process.env.JWT_SECRET;
   delete process.env.JWT_SECRET;

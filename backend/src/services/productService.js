@@ -1,4 +1,5 @@
 import { Product } from "../models/Product.js";
+import { escapeRegExp } from "../utils/regex.js";
 
 export class ProductError extends Error {
   constructor(message, statusCode = 400) {
@@ -36,7 +37,11 @@ export function shouldRecordPriceChange(currentPrice, newPrice) {
 export async function listProducts({ category, brand, activeOnly = true } = {}) {
   const filter = {};
   if (category) filter.category = category;
-  if (brand) filter.brand = new RegExp(`^${brand}$`, "i");
+  // escapeRegExp matters here: this filter is public and unauthenticated
+  // (GET /api/products?brand=...) — without it, a crafted brand value like
+  // "(a+)+$" would be a ReDoS that could hang the whole single-threaded
+  // server, not just fail to match anything.
+  if (brand) filter.brand = new RegExp(`^${escapeRegExp(brand)}$`, "i");
   if (activeOnly) filter.active = true;
   return Product.find(filter).sort({ brand: 1, category: 1, modelName: 1 }).lean();
 }

@@ -69,7 +69,11 @@ export async function registerUser({ name, email, mobile, password }) {
  * enumerate valid accounts.
  */
 export async function loginUser({ email, password }) {
-  if (!email || !password) {
+  // Explicit typeof checks (not just truthiness) so a non-string value —
+  // e.g. an attacker probing with a JSON object instead of a string, which
+  // Mongoose would otherwise be asked to interpret as a query operator —
+  // is rejected here with a clean 422, never reaches a database query.
+  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
     throw new AuthError("Email and password are required.", 422);
   }
 
