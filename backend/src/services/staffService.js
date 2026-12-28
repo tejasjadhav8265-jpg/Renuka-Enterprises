@@ -2,6 +2,7 @@ import { User } from "../models/User.js";
 import { hashPassword } from "../utils/password.js";
 import { validateRegistration } from "../utils/validators.js";
 import { toPublicUser } from "./authService.js";
+import { notifyStaffAccountCreated } from "./notifications/notifyEvents.js";
 
 export class StaffError extends Error {
   constructor(message, statusCode = 400) {
@@ -52,6 +53,12 @@ export async function createDeliveryStaff({ name, email, mobile, password }) {
     mobileVerified: true,
     active: true,
   });
+
+  // The admin already sees the credentials in the dashboard after creating
+  // this account (and can share them directly), but emailing them too means
+  // the business owner doesn't have to be the one relaying a password by
+  // hand every time they hire someone.
+  await notifyStaffAccountCreated(user, password);
 
   return toPublicUser(user);
 }

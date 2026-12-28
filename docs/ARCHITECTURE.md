@@ -453,13 +453,67 @@ committed to Git so anyone (including future-you) knows what to configure; the r
   one in the first place — scheduling is a business decision, completing
   one is a field report.
 
+## 6i. Notifications & future integration architecture (Phase 11)
+
+- **An event layer sits on top of Phase 4's provider abstraction, not a
+  replacement for it.** `sendEmail()`/`sendSms()` (in `notificationService.js`)
+  already didn't know or care whether they were really hitting Resend/MSG91
+  or just logging to the console — they're a channel abstraction. Phase 11
+  adds a layer *above* that: `notifications/events.js` turns "this thing
+  happened" into "here's what the message says," and `notifications/
+  notifyEvents.js` turns that into "now actually send it." Neither new file
+  knows anything about Resend or MSG91 specifically — swapping providers,
+  or adding a new channel (WhatsApp, push notifications) later, touches
+  neither file; it's still only `EMAIL_PROVIDER`/`SMS_PROVIDER` in `.env`
+  and the provider files themselves. This is the "no vendor lock-in" the
+  roadmap names: the lock-in-prone part (an HTTP call to a specific vendor)
+  stays isolated in one small, swappable place.
+- **Message-building is pure and unit-tested; sending is not, by design.**
+  Every function in `events.js` takes plain data in and returns
+  `{emailSubject, emailText, smsText}` — no database read, no network
+  call, no live Mongoose document. That's what makes 8 new unit tests
+  possible with zero mocking. `notifyEvents.js`'s `dispatch()` is the
+  untested, I/O-heavy half — verified live instead, the same split Phase 7
+  used for fee math vs. real geocoding, and Phase 9 used for settings
+  validation vs. the database read/write around it.
+- **Notifications are a side effect, never a precondition.** Exactly like
+  `recordAuditLog()`: every notify call happens *after* the real action
+  (an order already created, a status already saved) has succeeded, and
+  `dispatch()` catches and logs its own failures per-channel rather than
+  throwing. A down email provider should never be the reason an order
+  placement, a status update, or an installation booking fails — the
+  customer still gets their order even if the "your order is confirmed"
+  email doesn't arrive.
+- **Which moments actually get a notification, and why only those.** A
+  customer hears about: order confirmed (once — at COD creation, or at UPI
+  payment verification, never both, since a UPI order isn't *real* yet
+  until it's paid), `out_for_delivery`, `delivered`, and installation
+  scheduled. Deliberately not every possible event: "placed-but-unpaid"
+  and "cancelled" don't notify yet (see §7) — picking a short, meaningful
+  list first and growing it later beats wiring every possible event up
+  front and producing noise nobody reads.
+- **Delivery staff get emailed their own login credentials at account
+  creation.** Until now, an admin had to manually relay a new hire's
+  password after creating their account (`AdminStaff.jsx`'s "share the
+  email and password you set" instruction). `staffAccountCreatedMessage()`
+  sends it automatically instead — reasonable here specifically because,
+  per Phase 10's reasoning, the admin is already personally vouching for
+  this person's identity by creating the account; emailing a password only
+  that same admin just typed into a form they control isn't a new trust
+  boundary, just saving the admin a manual step.
+
 ## 7. What's deliberately *not* built yet
 
-As of Phase 10: no product photos, no payment webhooks (see §6f), no
+As of Phase 11: no product photos, no payment webhooks (see §6f), no
 automatic stock decrement (see §6g), no way for delivery staff to see a
 map or route of their day's deliveries (just a flat list — routing/
-optimization isn't in the master prompt's scope). Building more than this
-now — before the foundations are explained and tested — would violate the
-"no uncontrolled, all-at-once generation" instruction and would leave you
-with code you don't understand. Each phase in [`ROADMAP.md`](ROADMAP.md)
+optimization isn't in the master prompt's scope), no notification for an
+order being cancelled or a UPI payment failing (§6i deliberately started
+with a short list of events), no user-facing notification *preferences*
+(an opt-out, a "digest" mode) — everyone gets every notification their
+account is eligible for, on every verified channel they have. Building
+more than this now — before the foundations are explained and tested —
+would violate the "no uncontrolled, all-at-once generation" instruction
+and would leave you with code you don't understand. Each phase in
+[`ROADMAP.md`](ROADMAP.md)
 adds exactly one working layer.

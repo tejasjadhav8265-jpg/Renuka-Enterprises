@@ -5,6 +5,12 @@ import { User } from "../models/User.js";
 import { verifyOtp, OtpError } from "./otpService.js";
 import { estimateDeliveryForAddress, DeliveryError } from "./deliveryService.js";
 import { createRazorpayOrder, verifyPaymentSignature } from "./razorpayService.js";
+import {
+  notifyOrderConfirmed,
+  notifyOrderStatusChanged,
+  notifyInstallationScheduled,
+  notifyOrderAssigned,
+} from "./notifications/notifyEvents.js";
 
 export class OrderError extends Error {
   constructor(message, statusCode = 400) {
@@ -157,6 +163,11 @@ export async function createOrder(userId, { addressId, paymentMethod, otpCode, i
   });
 
   if (paymentMethod === "cod") {
+    // COD has no payment step to wait on — this order is confirmed right
+    // now. A UPI order isn't confirmed yet (it might still fail to pay),
+    // so its "order confirmed" notification fires from verifyPayment()
+    // instead, once payment is actually verified.
+    await notifyOrderConfirmed(user, order);
     return { order, razorpay: null };
   }
 
@@ -198,6 +209,10 @@ export async function verifyPayment(userId, orderId, { razorpayOrderId, razorpay
   order.razorpay.paymentId = razorpayPaymentId;
   order.razorpay.signature = razorpaySignature;
   await order.save();
+
+  const user = await User.findById(userId);
+  await notifyOrderConfirmed(user, order);
+
   return order;
 }
 
@@ -271,6 +286,18 @@ export async function getOrderForAdmin(orderId) {
   return order;
 }
 
+// Only these two mid-flight statuses get a customer notification —
+// "confirmed" already has its own message (notifyOrderConfirmed, fired at
+// creation/payment time), and "cancelled" isn't wired up yet (see this
+// phase's LEARNING_JOURNAL entry for why).
+const NOTIFIABLE_ORDER_STATUSES = ["out_for_delivery", "delivered"];
+
+async function notifyIfStatusNotable(order, orderStatus) {
+  if (!NOTIFIABLE_ORDER_STATUSES.includes(orderStatus)) return;
+  const user = await User.findById(order.user);
+  await notifyOrderStatusChanged(user, order);
+}
+
 /**
  * Admin-only: moves an order through its lifecycle, and/or marks a COD
  * order as collected. No state-machine checks (e.g. "can't go back to
@@ -291,6 +318,9 @@ export async function updateOrderStatus(orderId, { orderStatus, paymentStatus } 
   if (orderStatus !== undefined) order.orderStatus = orderStatus;
   if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;
   await order.save();
+
+  if (orderStatus !== undefined) await notifyIfStatusNotable(order, orderStatus);
+
   return order;
 }
 
@@ -299,13 +329,18 @@ export async function assignOrder(orderId, deliveryUserId) {
   const order = await Order.findById(orderId);
   if (!order) throw new OrderError("Order not found.", 404);
 
+  let staff = null;
   if (deliveryUserId) {
-    const staff = await User.findOne({ _id: deliveryUserId, role: "delivery" });
+    staff = await User.findOne({ _id: deliveryUserId, role: "delivery" });
     if (!staff) throw new OrderError("That account isn't a delivery-staff account.", 422);
   }
 
   order.assignedTo = deliveryUserId || null;
   await order.save();
+
+  // Only notify on a real assignment, not on unassigning (deliveryUserId null).
+  if (staff) await notifyOrderAssigned(staff, order);
+
   return order;
 }
 
@@ -323,6 +358,10 @@ export async function scheduleInstallation(orderId, { scheduledFor, notes } = {}
   order.installation.scheduledFor = date;
   if (notes !== undefined) order.installation.notes = notes;
   await order.save();
+
+  const user = await User.findById(order.user);
+  await notifyInstallationScheduled(user, order);
+
   return order;
 }
 
@@ -388,5 +427,8 @@ export async function updateDeliveryOrderStatus(userId, orderId, { orderStatus, 
   if (orderStatus !== undefined) order.orderStatus = orderStatus;
   if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;
   await order.save();
+
+  if (orderStatus !== undefined) await notifyIfStatusNotable(order, orderStatus);
+
   return order;
 }

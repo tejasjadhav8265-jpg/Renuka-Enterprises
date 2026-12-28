@@ -295,7 +295,27 @@
       appear there too.
 
 ## Phase 11 — Notifications & future integration architecture
-- [ ] Not started
+- [x] Event layer on top of Phase 4's provider abstraction:
+      `notifications/events.js` (pure message-building, one function per
+      event), `notifications/notifyEvents.js` (dispatch — non-blocking,
+      catches its own errors per channel, like `recordAuditLog`)
+- [x] Order confirmed (fires once — at COD creation, or at UPI payment
+      verification, never both)
+- [x] Order status changed — only for `out_for_delivery`/`delivered` (the
+      two a customer actually needs to hear about mid-flight)
+- [x] Installation scheduled — customer notified with the date/time
+- [x] Delivery-staff account created — staff member emailed their own
+      login credentials automatically (previously the admin had to relay
+      them manually)
+- [x] Order assigned — delivery-staff member notified when an admin
+      assigns them a new order
+- [x] `FRONTEND_URL` env var added, used to build links inside
+      notification emails
+- [x] Unit tests: `events.test.js` (8 cases, all pure message-building
+      functions) — backend test count 63 → 71
+- [x] Verified: backend boots cleanly with the new imports; all 71 tests
+      pass
+- [ ] Live-verified on your machine — pending
 
 ## Phase 12 — Security, testing & performance
 - [ ] Not started

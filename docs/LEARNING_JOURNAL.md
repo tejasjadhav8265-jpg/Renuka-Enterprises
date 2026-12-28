@@ -1341,3 +1341,155 @@ phases. Add to this at the end of each phase — don't rewrite history.
 - [ ] I understand why delivery staff can only move an order to
       "out for delivery" or "delivered," never back to "placed" or to
       "cancelled."
+
+## Phase 11 — Notifications & future integration architecture
+
+**Concepts covered**
+- **An event layer is a second abstraction on top of a channel
+  abstraction, not a replacement for one.** Phase 4 already solved "how do
+  we send an email/SMS without caring which vendor" — `sendEmail()`/
+  `sendSms()` in `notificationService.js` hide Resend/MSG91/console behind
+  one shape. Phase 11's question is different: "*when* does something get
+  sent, and *what does it say*?" That's `events.js` (pure message-building)
+  and `notifyEvents.js` (deciding when to call it) — two new, small files
+  that sit on top of the existing channel layer rather than growing it.
+  This is what "no vendor lock-in" in the roadmap actually means in code:
+  the one part that's genuinely tied to a vendor (an HTTP call shaped
+  exactly how Resend or MSG91 wants it) stays isolated in the provider
+  files from Phase 4; everything added this phase is vendor-agnostic and
+  wouldn't change at all if the business switched from Resend to another
+  email API tomorrow.
+- **Splitting "what does the message say" (pure) from "actually send it"
+  (I/O) is the same split this project has used since Phase 7.** Every
+  function in `events.js` takes plain data and returns plain strings — no
+  `await`, no database call, no live Mongoose document with its own
+  methods. That's deliberate: it's what makes 8 new tests possible with
+  zero mocking of email/SMS providers. Compare to `calculateDeliveryFee()`
+  (Phase 7, pure, tested) vs. `estimateDeliveryForAddress()` (Phase 7,
+  I/O-heavy, verified live) — the exact same reasoning, applied to a
+  different kind of "the output is a pure function of the input."
+- **A notification is a side effect, the same category of thing as the
+  audit log.** `dispatch()` in `notifyEvents.js` runs *after* the real
+  state change (an order was already created/updated, a staff account was
+  already made) and never throws — each channel (email, SMS) is tried and
+  its own failure caught independently, so one down provider doesn't also
+  silently skip the other channel. The underlying principle, restated from
+  Phase 9's audit log: a side effect recording or announcing that
+  something happened must never become a *precondition* for that thing
+  having happened.
+- **Choosing a short list of events on purpose, not every possible one.**
+  It would have been easy to wire up a notification for literally every
+  state change this app can make (payment pending, payment failed, order
+  cancelled, stock running low...). The phase deliberately didn't: a
+  customer hears about an order being *confirmed* (once, whichever payment
+  method got it there), *out for delivery*, *delivered*, and *installation
+  scheduled* — four events chosen because they're the ones a customer
+  actually wants to know about without being asked to check a dashboard.
+  More can be added later (see pending topics) once it's clear they're
+  actually wanted, rather than guessing up front and producing noise.
+- **Why a UPI order's "confirmed" notification waits for payment, but a
+  COD order's doesn't.** A COD order is real the instant it's placed —
+  there's no later step that could still make it not happen. A UPI order
+  genuinely isn't settled yet at creation time (the customer might close
+  the payment widget, the payment might fail) — notifying "confirmed" at
+  that point would be a lie if the payment then failed. The same event
+  (`notifyOrderConfirmed`) is called from two different places
+  (`createOrder` for COD, `verifyPayment` for UPI) precisely so each fires
+  at the moment that's actually true for that payment method.
+- **Extending trust that already exists, not creating new trust.** Emailing
+  a brand-new delivery-staff member their own password automatically might
+  sound like a new security decision, but it isn't one: the admin who
+  creates that account already typed that exact password into a form only
+  they control, and Phase 10 already established that creating the account
+  at all means personally vouching for that person. Automating "send them
+  what the admin already set" doesn't cross any boundary that creating the
+  account hadn't already crossed.
+
+**Technologies touched**
+- `Date.prototype.toLocaleString("en-IN", {...})` — used in
+  `installationScheduledMessage()` to format a stored UTC `Date` as a
+  readable Indian date/time in the notification text, rather than a raw
+  ISO string a customer would have to decode themselves.
+
+**Files created**
+- `backend/src/services/notifications/events.js` (+ test)
+- `backend/src/services/notifications/notifyEvents.js`
+
+**Files changed**
+- `backend/src/services/orderService.js` — notification calls wired into
+  `createOrder` (COD), `verifyPayment` (UPI), `updateOrderStatus`,
+  `updateDeliveryOrderStatus`, `scheduleInstallation`, `assignOrder`
+- `backend/src/services/staffService.js` — `createDeliveryStaff` emails
+  the new account's login credentials
+- `backend/.env.example` — added `FRONTEND_URL`
+
+**APIs implemented**
+- None new — this phase adds behavior *behind* existing endpoints
+  (checkout, admin order-status/assign/installation, delivery
+  status/installation, staff creation), not new routes.
+
+**Tests completed**
+- 8 new automated unit tests (`node --test`), all passing — 71 total:
+  every message-building function in `events.js` (order confirmed for
+  both payment methods, status-change wording, installation-scheduled
+  formatting, staff-account-created content, order-assigned content)
+- Manual (this session): backend boots cleanly with the new imports; all
+  71 tests pass
+- **Live test on your machine: pending** — see the practical task below
+
+**Pending learning topics (for later phases)**
+- Order-cancelled and payment-failed notifications — deliberately left out
+  of this phase's short list; worth adding once the first four events are
+  confirmed useful in practice
+- Notification *preferences* (an opt-out, or choosing email-only vs.
+  SMS-only) — today, everyone gets every notification on every verified
+  channel they have; a real business might want this configurable later
+- WhatsApp as a channel — the roadmap names it as a future option; adding
+  it would mean one new provider file (`whatsappProvider.js`, same shape
+  as `emailProvider.js`/`smsProvider.js`) and nothing else changing,
+  which is exactly what this phase's architecture is for
+
+### Practical task (try this yourself)
+
+1. Make sure your backend's `.env` still has `EMAIL_PROVIDER=console` and
+   `SMS_PROVIDER=console` (the defaults) — this keeps notifications
+   showing up in your backend's terminal instead of needing real
+   Resend/MSG91 accounts.
+2. Pull the latest code and restart your backend if it isn't already
+   running with nodemon watching for changes.
+3. Place a new COD order from the storefront. Watch your backend's
+   terminal — you should see a `[DEV EMAIL — not actually sent]` block
+   (and a `[DEV SMS — not actually sent]` block, if your test account has
+   a verified mobile) with an "Order confirmed" subject, right after the
+   order succeeds.
+4. From `/admin/orders`, move that order's status to `out_for_delivery`,
+   then `delivered` — confirm a new notification logs to the console each
+   time.
+5. Create a new delivery-staff account from `/admin/staff` — confirm a
+   "Your Renuka Enterprises delivery account" notification logs to the
+   console with the email and password you just set, in addition to the
+   green success banner the dashboard already showed you.
+
+### Interview / viva questions
+
+1. Why does `events.js` never call `sendEmail()`/`sendSms()` directly, and
+   why does that make it easier to test?
+2. Why is the "order confirmed" notification sent from two different
+   places in `orderService.js` (`createOrder` and `verifyPayment`) instead
+   of one single place?
+3. What would go wrong if `dispatch()` in `notifyEvents.js` let an email
+   provider's exception propagate instead of catching it?
+4. Why does Phase 11 only notify on `out_for_delivery` and `delivered`,
+   and not on every possible `orderStatus` value?
+5. If the business wanted to add WhatsApp notifications next year, which
+   files would need to change, and which ones specifically *wouldn't*?
+
+### Completion checklist
+- [ ] I placed a COD order and saw a confirmation notification logged to
+      the backend console.
+- [ ] I changed an order's status to out-for-delivery/delivered and saw a
+      new notification each time.
+- [ ] I created a delivery-staff account and saw their credentials
+      notification logged to the console.
+- [ ] I understand why a notification failure should never block or undo
+      the action it's reporting on.
