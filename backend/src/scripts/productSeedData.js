@@ -144,7 +144,37 @@ export const productSeedData = [
     verificationStatus: "verified",
     verifiedAt: CHECKED_AT,
     verificationNote:
-      "₹7,500 is the owner's screenshot's discounted/special price, not the ₹10,690 MRP — both are kept as the range. Microtek's own site also markets this exact model under \"Heavyduty VTurbo\" branding, same product as that banner image the owner sent.",
+      "₹7,500 is the owner's screenshot's discounted/special price, not the ₹10,690 MRP — both are kept as the range. This is the older vTURBO 1550 (fixed ~12A charging, no lithium support) — see the separate \"Heavy Duty vTURBO NEW 1550\" entry below for Microtek's newer model in the same VA class, which the owner confirmed is a genuinely different product, not just different branding of this one.",
+  },
+  {
+    brand: "Microtek",
+    category: "inverter",
+    modelName: "Heavy Duty vTURBO NEW 1550",
+    title: "Microtek Next-Gen Heavy Duty vTURBO NEW 1550 1250VA Pure Sine Wave Inverter",
+    specs: {
+      waveform: "Pure Sine Wave or Digital Pure Wave (selectable)",
+      va: 1250,
+      wattage: 1000,
+      batteryVoltage: 12,
+      batterySupport: "Tubular, SMF, Flat Plate, or Lithium (LiFePO4)",
+      chargingCurrentAmps: "Selectable: 10/12/15/20",
+      warrantyMonths: 36,
+    },
+    referencePrice: {
+      min: 26340,
+      max: 28106,
+      currency: "INR",
+      checkedAt: CHECKED_AT,
+      sources: [
+        {
+          label: "Amazon — Microtek Heavy Duty vTURBO NEW 1550 + 12.8V 100Ah LiFePO4 battery (combo)",
+          url: "https://www.amazon.in/Microtek-vTURBO-Inverter-LiFePO4-Battery/dp/B0GKPS1JCR",
+        },
+      ],
+    },
+    verificationStatus: "pending",
+    verificationNote:
+      "The owner confirmed this is a distinct, newer model from the plain \"Heavy Duty UPS 1550-vTURBO\" above — same 1250VA/1000W rating, but selectable charging current (10/12/15/20A vs. the older unit's fixed ~12A) and added lithium (LiFePO4) battery support. IMPORTANT: the only price found is for an inverter+100Ah-LiFePO4-battery BUNDLE (₹26,340-₹28,106), not the inverter alone — no standalone inverter-only listing was found. Do not quote this referencePrice as \"the inverter's price\" without re-checking; it may include a battery worth more than the inverter itself.",
   },
   {
     brand: "Microtek",

@@ -54,15 +54,40 @@ script's own comment.
   model code, so treat ₹13,800 as a starting point, not a locked price.
 - Sources: owner-provided IndiaMART screenshot, [GeM listing](https://org.gem.gov.in/cart/cart_global/directBuy/1141043)
 
-### Microtek Heavy Duty UPS 1550-vTURBO (inverter)
+### Microtek Heavy Duty UPS 1550-vTURBO (inverter) — the older model
 - Specs: 1250 VA, 1000 W, 12 V, pure sine wave, 36-month warranty, in-built MCB
-  and bypass switch, charges even at low mains voltage.
+  and bypass switch, charges even at low mains voltage, fixed ~12A charging
+  current, no lithium battery support.
 - Price: owner's listing showed ₹7,500 (a 30% discount off ₹10,690 MRP) — both
   kept as the range.
-- Confirmed as a genuine current Microtek product on their own site, which also
-  markets this exact model under "Heavyduty VTurbo" branding — the same product
-  as a second banner image the owner sent, not a separate SKU.
+- Initially thought this might be the same product as the "Next-Gen Heavy Duty"
+  banner the owner also sent — the owner corrected this: they're closely
+  related but genuinely different models (see the comparison table in the next
+  entry). Confirmed as a genuine current Microtek product on their own site.
 - Sources: owner-provided retailer screenshot, [Microtek (official)](https://www.microtek.in/product/power-backup-solutions/best-inverter-for-home-india/listing/heavy-duty-pure-sine-wave-1550-vturbo-1250-va12v-inverter)
+
+### Microtek Heavy Duty vTURBO NEW 1550 (inverter) — the newer "Next-Gen" model
+- The owner's "Next-Gen Heavy Duty" banner screenshot had no specific price, and
+  this model is distinct from the one above — the owner supplied this
+  comparison directly:
+
+  | Feature | 1550-vTURBO (older) | vTURBO NEW 1550 (Next-Gen) |
+  |---|---|---|
+  | Capacity | 1250VA / 1000W | 1250VA / 1000W |
+  | Waveform | Pure Sine Wave | Pure Sine Wave or Digital Pure Wave |
+  | Battery | 12V, Tubular/SMF/Flat Plate | 12V + Lithium support |
+  | Charging current | Fixed (~12A) | Selectable: 10A/12A/15A/20A |
+  | Warranty | 2-3 years | 3 years |
+
+- **Important pricing caveat**: the only listing found for this exact model
+  (Amazon) sells it bundled with a 12.8V 100Ah LiFePO4 battery for
+  ₹26,340-₹28,106 (36% off a ₹42,000 MRP) — no standalone inverter-only price
+  was found anywhere. Don't quote this range as "the inverter's price" without
+  re-checking; the battery in that bundle is likely worth more than the
+  inverter itself.
+- `verificationStatus: "pending"` for this reason — confirm a standalone price
+  with a dealer before this product goes live with a selling price.
+- Source: [Amazon (combo listing)](https://www.amazon.in/Microtek-vTURBO-Inverter-LiFePO4-Battery/dp/B0GKPS1JCR)
 
 ### Microtek Energy Saver Digital UPS Model 825 (inverter)
 - Specs: 12 V, 100-300V input range, 7.4 kg, 34.4×39×20.7 cm, battery-type
