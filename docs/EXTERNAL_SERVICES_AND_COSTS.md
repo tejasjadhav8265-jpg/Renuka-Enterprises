@@ -9,8 +9,8 @@ limits) as subject to change.
 | Service | Used for | Needed from phase | Rough cost |
 |---|---|---|---|
 | MongoDB Atlas | Primary database | 3 | Free M0 tier to start; paid tiers begin around $9/month once you outgrow it |
-| Vercel (or similar) | Frontend hosting | 13 | Free hobby tier is usually enough; Pro tier ~$20/month if traffic/features need it |
-| Render (or Railway) | Backend hosting | 13 | Free tier sleeps when idle; an always-on small instance is roughly $7–25/month |
+| Vercel | Frontend hosting | 13 | **Chosen, free Hobby tier** — no card required |
+| Render | Backend hosting | 13 | **Chosen, free Web Service tier** — no card required. Sleeps after ~15 min idle; first request after that takes 30–60s to wake it (see `docs/DEPLOYMENT.md`) |
 | Cloudinary (or similar) | Product image storage/CDN | 5 | Free tier (~25GB storage/bandwidth) covers a small catalogue; paid tiers scale from there |
 | Email provider (e.g. Resend, SendGrid) | OTP emails, order confirmations | 4 | Free tiers typically cover a few hundred to a few thousand emails/month |
 | SMS/OTP provider (e.g. MSG91, Twilio) | Mobile OTP | 4 | Pay-per-SMS; roughly ₹0.15–0.25 per SMS in India, no meaningful free tier. **Also requires a one-time DLT template registration — see note below.** |

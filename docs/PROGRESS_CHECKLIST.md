@@ -369,4 +369,24 @@
       93ms
 
 ## Phase 13 — Deployment preparation & launch
-- [ ] Not started
+- [x] Scoped with the owner: free-tier-only hosting, Razorpay KYC approved with live
+      keys available, no domain yet — launch on free subdomains
+- [x] `trust proxy` setting, configurable via `TRUST_PROXY` (needed behind Render's
+      reverse proxy — see `docs/SECURITY.md` and `backend/src/utils/trustProxy.js`)
+- [x] Razorpay live/test key-mode mismatch startup warning
+      (`backend/src/utils/razorpayKeyMode.js`)
+- [x] Razorpay webhook endpoint (`POST /api/webhooks/razorpay`) — server-to-server
+      payment confirmation, idempotent, signature-verified, scoped to `payment.captured`
+      only (see `docs/ARCHITECTURE.md` §6k)
+- [x] Unit tests for all of the above (13 new: 4 trust-proxy + 5 key-mode + 4 webhook
+      signature)
+- [x] `docs/DEPLOYMENT.md` — full Render + Vercel + MongoDB Atlas deployment guide
+- [x] `docs/RAZORPAY_SETUP.md` — "Going live" + webhook dashboard setup section
+- [ ] Render account created, backend deployed
+- [ ] Vercel account created, frontend deployed
+- [ ] Backend/frontend connected (CORS_ORIGIN, FRONTEND_URL, VITE_API_BASE_URL set to
+      real deployed URLs)
+- [ ] Razorpay webhook configured in the dashboard with the real deployed URL
+- [ ] Full live verification against the deployed URLs (checklist in `DEPLOYMENT.md` §6)
+- [ ] Switch to live Razorpay keys + one small real payment test
+- [ ] `docs/LAUNCH_CHECKLIST.md` written

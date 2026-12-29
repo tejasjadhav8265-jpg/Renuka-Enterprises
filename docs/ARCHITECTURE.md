@@ -534,18 +534,60 @@ as-is with reasoning, lives in [`SECURITY.md`](SECURITY.md); summary:
   correctly): Express's `trust proxy` setting, which rate limiting's
   per-IP keying depends on once the app sits behind a real reverse proxy.
 
+## 6k. Razorpay webhooks & deployment (Phase 13)
+
+Deploying gives the app something it never had before: a stable public HTTPS URL —
+which is exactly what a payment-gateway webhook needs. Full deployment steps live in
+[`DEPLOYMENT.md`](DEPLOYMENT.md); this section covers the one piece of new application
+logic this phase added, now that going live with real money made the gap worth closing.
+
+**The gap being closed**: before this phase, a UPI payment was only ever confirmed by
+`orderService.verifyPayment()`, called from the *frontend*, after Razorpay's Checkout
+widget reports success in the customer's own browser (§6f). If that browser closes or
+loses network in the moment between "Razorpay received the money" and "the frontend told
+our backend," Razorpay has been paid but this app never finds out — the order sits on
+"payment pending" forever, with no way for the system itself to notice.
+
+**The fix**: `backend/src/routes/webhookRoutes.js` adds
+`POST /api/webhooks/razorpay`, which Razorpay calls directly, server-to-server,
+independent of any customer's browser, whenever a payment is captured.
+`services/razorpayService.js`'s new `verifyWebhookSignature()` checks the delivery is
+genuinely from Razorpay (HMAC-SHA256 of the *raw* request body, signed with a Webhook
+Secret that's deliberately a different value from the API key secret used for the
+browser-callback signature) before anything in the payload is trusted.
+`orderService.js`'s new `confirmPaymentFromWebhook()` is the idempotent counterpart to
+`verifyPayment()` — safe to call more than once for the same payment (Razorpay retries
+a webhook delivery that doesn't return `200`), and with no `userId` to scope by, since a
+webhook call isn't a logged-in session; its trust comes entirely from the signature
+check that already ran.
+
+**Why this route is mounted before `express.json()`**: signature verification needs the
+*exact bytes* Razorpay sent, not a re-serialized copy of the parsed object (which could
+differ byte-for-byte and always fail to verify). `app.js` mounts `webhookRoutes` with
+its own `express.raw()` parsing ahead of the app-wide `express.json()`, so this is the
+only body-parsing that ever touches it — see the comments in `app.js` and
+`webhookRoutes.js` for the exact ordering, which also matters for `helmet()`'s headers
+to still apply.
+
+**Deliberately narrow scope**: only the `payment.captured` event is acted on.
+`payment.failed` is *not* treated as "this order failed," because a single Razorpay
+order can have several payment attempts — an earlier failed attempt's webhook arriving
+after a later successful one's could otherwise wrongly flip an already-paid order back
+to failed. A failed attempt is already visible to the customer in their own browser,
+which is what the existing retry-payment flow (§6f) is for.
+
 ## 7. What's deliberately *not* built yet
 
-As of Phase 12: no product photos, no payment webhooks (see §6f), no
-automatic stock decrement (see §6g), no way for delivery staff to see a
-map or route of their day's deliveries (just a flat list — routing/
-optimization isn't in the master prompt's scope), no notification for an
-order being cancelled or a UPI payment failing (§6i deliberately started
-with a short list of events), no user-facing notification *preferences*
-(an opt-out, a "digest" mode) — everyone gets every notification their
-account is eligible for, on every verified channel they have. Building
-more than this now — before the foundations are explained and tested —
-would violate the "no uncontrolled, all-at-once generation" instruction
-and would leave you with code you don't understand. Each phase in
+As of Phase 13: no product photos, no automatic stock decrement (see §6g), no way for
+delivery staff to see a map or route of their day's deliveries (just a flat list —
+routing/optimization isn't in the master prompt's scope), no notification for an order
+being cancelled or a UPI payment failing (§6i deliberately started with a short list of
+events), no user-facing notification *preferences* (an opt-out, a "digest" mode) —
+everyone gets every notification their account is eligible for, on every verified
+channel they have. No custom domain, no CI pipeline, no paid monitoring (see
+`DEPLOYMENT.md`'s "What's deliberately not done" section for the deployment-specific
+list and why). Building more than this now — before the foundations are explained and
+tested — would violate the "no uncontrolled, all-at-once generation" instruction and
+would leave you with code you don't understand. Each phase in
 [`ROADMAP.md`](ROADMAP.md)
 adds exactly one working layer.

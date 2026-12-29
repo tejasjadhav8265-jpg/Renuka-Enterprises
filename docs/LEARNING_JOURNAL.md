@@ -1681,3 +1681,171 @@ phases. Add to this at the end of each phase — don't rewrite history.
 - [ ] I understand why the product-search ReDoS was exploitable without
       any login, and why escaping the input (not "writing a safer regex")
       is the actual fix.
+
+## Phase 13 — Deployment preparation & launch
+
+**Concepts covered**
+- **`trust proxy` and why `req.ip` lies behind a reverse proxy.** Render
+  (like almost every host) puts your app behind its own proxy — every
+  request your code sees actually came from that proxy, not the real
+  visitor, so `req.ip` is the proxy's address for *every* request unless
+  you tell Express otherwise. That breaks per-IP rate limiting (everyone
+  looks like one client) and, worse, an attacker can forge the
+  `X-Forwarded-For` header to make requests look like they're from
+  different IPs and dodge the limit entirely — `app.set("trust proxy", 1)`
+  tells Express exactly how many proxy hops to trust and trust only those.
+  One subtlety that caused a real bug while building this:
+  `parseTrustProxyValue()` must convert a numeric env-var string to an
+  actual JS `number`, because Express's internal logic treats a `number`
+  as "trust this many hops" but a `string` as "match this specific IP or
+  subnet" — passing `"1"` through unconverted silently does the wrong
+  thing.
+- **A webhook is a second, independent way to learn the same fact.**
+  Since Phase 8, a UPI payment was only ever confirmed by the customer's
+  *own browser* calling back after Razorpay's widget succeeded. That
+  leaves a real gap: Razorpay can have the money while this app never
+  finds out, if the browser closes or loses network in that moment. A
+  webhook closes the gap because Razorpay's own server calls your
+  backend directly, with no dependency on the customer's browser ever
+  cooperating again.
+- **Webhook signature verification needs the exact bytes, not the parsed
+  object.** `verifyWebhookSignature()` HMACs the *raw* request body —
+  if Express parsed the JSON first and you re-serialized it to verify,
+  even a semantically identical object could produce different bytes
+  (key order, whitespace) and the signature would never match. That's
+  why `webhookRoutes.js` uses `express.raw()` instead of
+  `express.json()`, and why it has to be mounted *before* the app's own
+  `express.json()` — once something has consumed and parsed the request
+  stream, the raw bytes are gone.
+- **A webhook's own API secret must be a different value from your other
+  API secret.** `RAZORPAY_WEBHOOK_SECRET` is deliberately not the same as
+  `RAZORPAY_KEY_SECRET` (used for the browser-callback signature) — two
+  different trust boundaries (Razorpay's servers calling you vs. your own
+  frontend reporting what the widget said) should never share a key,
+  since compromising one must not compromise the other.
+- **Idempotency matters more once retries are automatic and invisible.**
+  Razorpay retries a webhook delivery that doesn't return `200`, and can
+  occasionally redeliver one that already succeeded — so
+  `confirmPaymentFromWebhook()` checks `if (order.paymentStatus === "paid") return order;`
+  *before* doing anything else, making repeated delivery of the same
+  event harmless. This also mirrors the existing `verifyPayment()`
+  function's own idempotency guard (Phase 8) — the same principle, now
+  needed for a path with no human in the loop to simply not double-click.
+- **Not every webhook event should be trusted to mean what it sounds
+  like.** `payment.failed` was deliberately *not* wired up to mark an
+  order as failed, because a single Razorpay order can have several
+  payment attempts (a failed one followed by a successful retry) — acting
+  on an out-of-order `payment.failed` delivery could wrongly flip an
+  already-paid order back to failed. Scoping the webhook to only
+  `payment.captured` (the one unambiguous "money received" event) avoids
+  that class of bug entirely, rather than trying to handle every event
+  correctly.
+- **Free-tier hosting is a real tradeoff, not a hidden catch.** A free
+  Render Web Service sleeps after ~15 minutes idle and takes 30–60
+  seconds to wake on the next request — worth knowing and accepting
+  explicitly (as the project's zero-budget constraint requires) rather
+  than discovering it by surprise after launch.
+
+**Technologies touched**
+- `express.raw()` — a body parser that leaves the request body as an
+  untouched `Buffer`, instead of parsing it into a JS object like
+  `express.json()` does. Needed whenever something downstream needs the
+  exact original bytes (here, for HMAC signature verification).
+- Render (backend hosting) and Vercel (frontend hosting) — both free,
+  git-push-to-deploy platforms; see `docs/DEPLOYMENT.md` for the full
+  setup.
+
+**Files created**
+- `backend/src/utils/trustProxy.js` (+ test) — `parseTrustProxyValue()`
+- `backend/src/utils/razorpayKeyMode.js` (+ test) — `detectRazorpayKeyMode()`,
+  `razorpayKeyModeWarning()`
+- `backend/src/routes/webhookRoutes.js` — `POST /api/webhooks/razorpay`
+- `backend/src/controllers/webhookController.js` — `handleRazorpayWebhook()`
+- `docs/DEPLOYMENT.md` — full Render + Vercel + MongoDB Atlas deployment guide
+
+**Files changed**
+- `backend/src/app.js` — wired `trust proxy`, mounted the webhook route
+  (before `express.json()`, after `helmet()`)
+- `backend/src/index.js` — logs the key-mode mismatch warning at startup
+- `backend/src/services/razorpayService.js` — added `verifyWebhookSignature()`
+- `backend/src/services/orderService.js` — added `confirmPaymentFromWebhook()`,
+  the webhook's idempotent counterpart to `verifyPayment()`
+- `backend/.env.example` — added `TRUST_PROXY`, `RAZORPAY_WEBHOOK_SECRET`
+- `docs/ARCHITECTURE.md` — new §6k explaining the webhook design
+- `docs/RAZORPAY_SETUP.md` — new "Going live" + webhook dashboard section
+
+**APIs implemented**
+- `POST /api/webhooks/razorpay` — receives Razorpay's server-to-server
+  payment notifications; not called by this app's own frontend at all,
+  only by Razorpay's servers
+
+**Tests completed**
+- 13 new tests: 4 in `trustProxy.test.js`, 5 in `razorpayKeyMode.test.js`,
+  4 in `razorpayService.test.js` (webhook signature accepted/rejected/
+  wrong-secret/missing) — 90 total, all passing
+- Manual, this session: booted with a deliberately mismatched test key +
+  `NODE_ENV=production` and confirmed the exact expected warning printed;
+  sent a webhook request with an invalid signature and confirmed a clean
+  `400`, with `helmet()`'s headers still present and no `X-Powered-By`
+  leak (an ordering bug caught and fixed in this same session); sent a
+  validly-signed request with no database connected and confirmed a fast,
+  clean `503` via the existing `requireDb` middleware, rather than hanging
+  for Mongoose's ~30s default connection timeout
+- **Not yet live-tested**: the full DB-touching path (a validly-signed
+  webhook for a real order, confirming it flips to "paid" and the
+  confirmation notification fires) needs a connected MongoDB and a real
+  or dashboard-triggered Razorpay test webhook — pending the actual
+  deployment in this phase, consistent with every previous phase's
+  "verify it for real, not just in theory" standard once there's a live
+  environment to verify it against
+
+**Pending learning topics (for later phases)**
+- Observing a real webhook delivery in Razorpay's own dashboard (it logs
+  every attempt, response code, and retry) once deployed
+- What actually happens on Render's free tier when a service is asleep
+  and a webhook arrives — whether Razorpay's own delivery timeout is
+  shorter than Render's wake-up time, and what that means in practice
+- CI (automated tests running on every push) as a natural next step once
+  the app is stable in production — deliberately not built now
+
+### Practical task (try this yourself)
+
+1. Read `backend/src/routes/webhookRoutes.js` and `app.js`'s middleware
+   order around it, and explain out loud *why* the webhook route has to
+   be mounted before `express.json()` — what would break, concretely, if
+   it weren't?
+2. Run `npm test` in `backend/` and find the 4 new tests in
+   `razorpayService.test.js` for `verifyWebhookSignature` — try changing
+   one byte of the test's "tampered body" and confirm the test still
+   correctly fails to verify (i.e. the test itself is testing something
+   real, not just always passing).
+3. Once deployed (later in this phase), open the Razorpay dashboard's
+   webhook log after a real test payment and look at what Razorpay
+   actually sent — compare it against what `handleRazorpayWebhook()`
+   expects.
+
+### Interview / viva questions
+
+1. Why can't `verifyWebhookSignature()` just re-serialize `req.body` to
+   JSON and HMAC that, instead of needing the raw bytes?
+2. Why does this webhook use a *different* secret from the one used to
+   verify the browser's own payment callback, even though both ultimately
+   confirm "this payment is real"?
+3. What specifically could go wrong if `confirmPaymentFromWebhook()`
+   didn't check `paymentStatus === "paid"` before acting?
+4. Why does the webhook handler only act on `payment.captured` and
+   deliberately ignore `payment.failed`, even though handling both might
+   seem more "complete"?
+5. What does Express's `trust proxy` setting actually change about how
+   `req.ip` is computed, and why does that matter specifically for the
+   rate limiter built in Phase 12?
+
+### Completion checklist
+- [ ] I understand why the webhook route needs the raw request body, and
+      why that forces it to be mounted before `express.json()`.
+- [ ] I understand what `trust proxy` fixes and why it only matters once
+      the app is actually behind Render's reverse proxy.
+- [ ] I've set up the Razorpay webhook in the dashboard and pointed it at
+      my real deployed backend URL.
+- [ ] I've placed one small real payment with live keys and confirmed it
+      shows as paid, settles, and triggers the right notification.

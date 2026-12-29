@@ -216,6 +216,38 @@ export async function verifyPayment(userId, orderId, { razorpayOrderId, razorpay
   return order;
 }
 
+/**
+ * The webhook counterpart to verifyPayment() above — confirms a payment
+ * server-to-server, from Razorpay itself, independent of whether the
+ * customer's own browser ever called verifyPayment() (e.g. they closed the
+ * tab right after paying, or lost network before the callback fired).
+ *
+ * No userId to scope by here — a webhook call isn't tied to a logged-in
+ * session, so trust comes entirely from the signature already verified in
+ * webhookController.js before this function is ever called, not from an
+ * ownership check on the query.
+ *
+ * Idempotent: safe to call more than once for the same payment. Razorpay
+ * retries a webhook delivery that doesn't get a 200 response, and can
+ * occasionally redeliver one that already succeeded — if the order is
+ * already marked paid (most calls will be: the fast client-side path
+ * usually wins the race), this is a no-op that still returns 200.
+ */
+export async function confirmPaymentFromWebhook({ razorpayOrderId, razorpayPaymentId }) {
+  const order = await Order.findOne({ "razorpay.orderId": razorpayOrderId });
+  if (!order) return null; // no matching order — e.g. a stale or unrelated test event
+  if (order.paymentStatus === "paid") return order;
+
+  order.paymentStatus = "paid";
+  order.razorpay.paymentId = razorpayPaymentId;
+  await order.save();
+
+  const user = await User.findById(order.user);
+  if (user) await notifyOrderConfirmed(user, order);
+
+  return order;
+}
+
 /** Lets a shopper reopen the payment widget for a UPI order stuck pending. */
 export async function retryPayment(userId, orderId) {
   const order = await Order.findOne({ _id: orderId, user: userId });

@@ -66,3 +66,26 @@ export function verifyPaymentSignature({ razorpayOrderId, razorpayPaymentId, raz
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
 }
+
+/**
+ * Verifies a Razorpay *webhook* delivery — a different mechanism from
+ * verifyPaymentSignature() above, which checks the checkout widget's
+ * client-side success callback. A webhook is HMAC-SHA256 of the raw
+ * request body, signed with a separate Webhook Secret you set in the
+ * Razorpay dashboard (never the same value as RAZORPAY_KEY_SECRET).
+ * `rawBody` must be the exact bytes Razorpay sent — re-serializing parsed
+ * JSON could produce a different byte sequence and always fail to match,
+ * even for a genuine, unmodified delivery. See routes/webhookRoutes.js for
+ * why this route parses the body as raw bytes instead of JSON.
+ */
+export function verifyWebhookSignature(rawBody, signature) {
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!webhookSecret || !signature) return false;
+
+  const expected = crypto.createHmac("sha256", webhookSecret).update(rawBody).digest("hex");
+
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}

@@ -71,3 +71,31 @@ OTPs, etc. — but UPI is this app's main path, so that's the one to try.)
 Tell me once you've tried this — paste whatever happens (success, failure, or
 any error) and I'll help debug it, same as every other external service so
 far.
+
+## Going live (Phase 13)
+
+Once your business KYC is approved and you have live keys (`rzp_live_...`), see
+`docs/DEPLOYMENT.md` §5 for the full go-live checklist — it's deliberately a separate,
+careful step from the rest of deployment, since switching those two env vars means real
+customer money starts moving. In short: deploy and verify everything else first, switch
+the keys, then place one small real payment yourself before calling it launched.
+
+### Webhook setup (do this once you have a deployed backend URL)
+
+Phase 8 confirmed payments only through the customer's own browser calling back after
+Razorpay's Checkout widget succeeds. Phase 13 added a second, independent path: a
+**webhook** — Razorpay's server calling your backend directly — so a payment that
+genuinely succeeded still gets recorded even if the customer's browser never reports
+back (closed tab, lost network, etc.). See `docs/ARCHITECTURE.md` §6k for why this
+matters and how it's built; here's just the dashboard steps:
+
+1. In the Razorpay dashboard: **Settings → Webhooks → Add New Webhook**.
+2. **Webhook URL**: `https://your-deployed-backend-url/api/webhooks/razorpay`
+3. **Active events**: select only `payment.captured` (this app only acts on that one).
+4. Razorpay shows a **Webhook Secret** when you save it — this is a *different* value
+   from your API Key Secret above. Set it as `RAZORPAY_WEBHOOK_SECRET` in your deployed
+   backend's environment variables (never in the same place as the API keys, and never
+   committed to the repo, same as every other secret).
+5. Do this for both your test-mode webhook (while still testing) and again once you
+   switch to live mode — Razorpay keeps test and live webhooks separate, same as it
+   keeps test and live API keys separate.
