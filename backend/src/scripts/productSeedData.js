@@ -1,104 +1,55 @@
 /**
- * Phase 5 starter catalogue — real models from the five brands Renuka
- * Enterprises carries, researched via web search on 24 Dec 2026. Every
- * entry's specs and reference price come from real public listings (cited
- * in `referencePrice.sources`), never invented. See docs/PRODUCT_RESEARCH.md
- * for the full research notes, including the conflicting/uncertain figures
- * that didn't make it into this file.
+ * Phase 13 catalogue replacement — the owner sent real marketplace listing
+ * screenshots (IndiaMART, Amazon, Microtek's own site) for specific Exide
+ * battery and Microtek inverter models, and asked to replace the whole
+ * catalogue with just these two brands. Every entry's specs and reference
+ * price trace to either that owner-provided screenshot or a follow-up web
+ * search cross-check — never invented. Where only a VA-range marketing
+ * banner was given with no specific model/price (Luxe, Smart Hybrid), the
+ * owner asked to research a concrete current model to represent that line
+ * rather than leave it vague.
  *
- * `sellingPrice` is deliberately left out of every entry here — what Renuka
- * Enterprises actually charges is the owner's decision, not something
- * scraped off the internet. Products stay `verificationStatus: "pending"`
- * until the owner reviews them (via setSellingPrice/verifyProduct), except
- * where noted — those are "verified" because the research itself (specs +
- * a sane price range from multiple sources) is solid, not because a selling
- * price has been set.
+ * `sellingPrice` is deliberately left out of every entry — see Product.js's
+ * own comment for why. Products stay `verificationStatus: "pending"` until
+ * cross-checked against an independent second source; "verified" means two
+ * or more independent listings agreed on the core specs.
+ *
+ * NOTE: `seedProducts.js` now *deletes* any product not in this file (see
+ * that script's own comment) — this file is the single source of truth for
+ * the whole catalogue, not an additive list.
  */
-const CHECKED_AT = new Date("2026-12-24");
+const CHECKED_AT = new Date("2026-12-29");
 
 export const productSeedData = [
   {
-    brand: "Luminous",
-    category: "inverter",
-    modelName: "Zelio+ 1100",
-    title: "Luminous Zelio+ 1100 Pure Sine Wave Inverter",
+    brand: "Exide",
+    category: "battery",
+    modelName: "SF Sonic Pro Tubular+ FSP0-TT60S200",
+    title: "Exide SF Sonic Pro Tubular+ 200Ah Tall Tubular Inverter Battery",
     specs: {
-      waveform: "Pure Sine Wave",
-      va: 900,
-      wattage: 756,
-      batteryVoltage: 12,
-      inputVoltageRangeV: "180-260",
-      recommendedBatteryAh: "135-180",
-      warrantyMonths: 24,
+      capacityAh: 200,
+      voltage: 12,
+      type: "Tall Tubular",
+      warrantyMonths: 60,
+      dimensionsCm: "53.5 x 21.5 x 48",
+      wetWeightKg: 59,
     },
     referencePrice: {
-      min: 6200,
-      max: 10000,
+      min: 17500,
+      max: 18199,
       checkedAt: CHECKED_AT,
       sources: [
-        { label: "Luminous (official)", url: "https://www.luminousindia.com/home-inverters/zelio-1100" },
+        { label: "Owner-provided IndiaMART listing screenshot (SF Sonic 200Ah)" },
         {
-          label: "Flipkart listing",
-          url: "https://www.flipkart.com/luminous-zelio-1100-12v-v2-sine-wave-ups-e-comm-pure-inverter/p/itmf4u2rvqbn32yq",
+          label: "Moglix — SF Sonic Pro Tubular+ FSP0-TT60S200",
+          url: "https://www.moglix.com/sf-sonic-pro-tubular-200ah-tall-tubular-inverter-battery-fsp0-tt60s200/mp/msnvk13gjy2891",
         },
       ],
     },
     verificationStatus: "verified",
     verifiedAt: CHECKED_AT,
     verificationNote:
-      "Specs consistent across official site and retailers. Price varies ₹6,200-₹10,000 by seller — re-check before quoting a customer.",
-  },
-  {
-    brand: "Microtek",
-    category: "inverter",
-    modelName: "UPS SEBz 1100VA",
-    title: "Microtek UPS SEBz 1100VA Pure Sine Wave Inverter",
-    specs: {
-      waveform: "Pure Sine Wave",
-      va: 950,
-      wattage: 760,
-      batteryVoltage: 12,
-      batteryIncluded: false,
-      warrantyMonths: 24,
-    },
-    referencePrice: {
-      min: 4850,
-      max: 5900,
-      checkedAt: CHECKED_AT,
-      sources: [
-        { label: "Government e-Marketplace (GeM) listing", url: "https://org.gem.gov.in/cart/cart_global/directBuy/1049395" },
-        { label: "IndiaMART — Frontline Systems & Solutions", url: "https://m.indiamart.com/frontlinesystemsandsolutions/home-inverter.html" },
-      ],
-    },
-    verificationStatus: "verified",
-    verifiedAt: CHECKED_AT,
-    verificationNote: "Backup-time figures conflicted across listings (3-8 hrs) — depends on battery paired with it, not a fixed spec.",
-  },
-  {
-    brand: "Livguard",
-    category: "inverter",
-    modelName: "LGS1100i",
-    title: "Livguard LGS1100i Pure Sine Wave Inverter",
-    specs: {
-      waveform: "Pure Sine Wave",
-      va: 900,
-      wattage: 765,
-      batteryVoltage: 12,
-      inputVoltageRangeV: "85-265",
-      warrantyMonths: 36,
-    },
-    referencePrice: {
-      min: 5200,
-      max: 9999,
-      checkedAt: CHECKED_AT,
-      sources: [
-        { label: "Livguard (official)", url: "https://www.livguard.com/product/lgs1100i" },
-        { label: "Smartprix price list", url: "https://www.smartprix.com/inverters/livguard-brand" },
-      ],
-    },
-    verificationStatus: "pending",
-    verificationNote:
-      "Price spread is unusually wide (₹5,200-₹9,999) and one source's \"last updated\" date looked stale — re-verify before relying on this range.",
+      "Specs (200Ah, Tubular, 60-month warranty) and price (₹17,500-₹18,199) agree across the owner's listing and an independent retailer — re-check before quoting a customer, as with every battery here.",
   },
   {
     brand: "Exide",
@@ -113,6 +64,7 @@ export const productSeedData = [
       dryWeightKg: 32,
       wetWeightKg: 56,
       electrolyteLitres: 22.2,
+      dimensionsCm: "51.5 x 19.5 x 46.8",
     },
     referencePrice: {
       min: 13773,
@@ -124,76 +76,166 @@ export const productSeedData = [
           url: "https://flipkart.com/exide-imtt1500-150ah-tall-tubular-battery-60-month-warranty-inverter/p/itm8d3f47c07c2f7",
         },
         { label: "Government e-Marketplace (GeM) listing", url: "https://org.gem.gov.in/cart/cart_global/directBuy/1052283" },
+        { label: "Owner-provided Amazon listing screenshot (dimensions/weight)" },
       ],
     },
     verificationStatus: "verified",
     verifiedAt: CHECKED_AT,
+    verificationNote:
+      "Weight conflicts slightly by source (56kg wet weight from the original Flipkart/GeM research vs. 58kg \"item weight\" on the owner's Amazon screenshot) — likely net vs. gross/shipping weight, not a different battery. Kept the original wetWeightKg; flagging the discrepancy rather than silently picking one.",
   },
   {
-    brand: "Amaron",
+    brand: "Exide",
     category: "battery",
-    modelName: "Current AR150TT54",
-    title: "Amaron Current AR150TT54 150Ah Tall Tubular Battery",
+    modelName: "EL150L",
+    title: "Exide EL150L 150Ah Tubular Inverter Battery",
     specs: {
       capacityAh: 150,
       voltage: 12,
-      type: "Tall Tubular",
-      warrantyMonths: 54,
-      backupMinutesAtRatedLoad: 270,
-    },
-    referencePrice: {
-      min: 12800,
-      max: 15499,
-      checkedAt: CHECKED_AT,
-      sources: [
-        { label: "Flipkart — AR150TT54", url: "https://flipkart.com/amaron-aam-cr-ar150tt54-tubular-inverter-battery/p/itmc0c732fbc7293" },
-        { label: "StoreKing", url: "https://stores.storeking.in/product/F325925/amaron-current-ar150tt54-tall-tubular-inverter-battery-150ah-6a521b27e102519bbb38f28b" },
-      ],
-    },
-    verificationStatus: "verified",
-    verifiedAt: CHECKED_AT,
-    verificationNote: "Couldn't confirm the exact model code given at project start (AAM-CR-INAK00150HTCR) — this is the closest real, current equivalent.",
-  },
-  {
-    brand: "Luminous",
-    category: "battery",
-    modelName: "Inverlast ILTT18060 PRO",
-    title: "Luminous Inverlast ILTT18060 PRO 150Ah Tall Tubular Battery",
-    specs: {
-      capacityAh: 150,
-      voltage: 12,
-      type: "Tall Tubular",
-      warrantyMonths: 60,
-      wetWeightKg: 54.4,
+      type: "Tubular",
+      warrantyMonths: 36,
       dimensionsCm: "50.2 x 19.1 x 44",
+      wetWeightKg: 56,
+      color: "Yellow",
     },
     referencePrice: {
-      min: 13900,
-      max: 18900,
+      min: 13800,
+      max: 14170,
       checkedAt: CHECKED_AT,
       sources: [
-        { label: "Luminous (official) — ILTT 18060 PRO", url: "https://solutions.luminousindia.com/batteries/inverlast-iltt-18060-pro" },
-        { label: "Government e-Marketplace (GeM) listing", url: "https://org.gem.gov.in/cart/cart_global/directBuy/533091" },
+        { label: "Owner-provided IndiaMART listing screenshot (EL150L)" },
+        {
+          label: "Government e-Marketplace (GeM) — EXIDE TUBULAR 12V 150AH EL-150L",
+          url: "https://org.gem.gov.in/cart/cart_global/directBuy/1141043",
+        },
       ],
     },
     verificationStatus: "verified",
     verifiedAt: CHECKED_AT,
+    verificationNote:
+      "Other retailers list this same model from ₹8,800 to ₹14,170 — a wide spread even for this one model code, so treat the owner's ₹13,800 as a starting point, not a locked price.",
   },
   {
-    brand: "Livguard",
-    category: "battery",
-    modelName: "Invertuff IT1584TT",
-    title: "Livguard Invertuff IT1584TT 150Ah Tall Tubular Battery",
+    brand: "Microtek",
+    category: "inverter",
+    modelName: "Heavy Duty UPS 1550-vTURBO",
+    title: "Microtek Heavy Duty UPS 1550-vTURBO 1250VA Pure Sine Wave Inverter",
     specs: {
-      capacityAh: 150,
-      voltage: 12,
-      type: "Tall Tubular",
-      warrantyMonths: 84,
-      dimensionsMm: "505L x 188W x 410H",
-      recommendedInverterVA: "750-1050",
+      waveform: "Pure Sine Wave",
+      va: 1250,
+      wattage: 1000,
+      batteryVoltage: 12,
+      warrantyMonths: 36,
+      features: ["In-built MCB", "In-built bypass switch", "Charges even at low mains voltage"],
+    },
+    referencePrice: {
+      min: 7500,
+      max: 10690,
+      currency: "INR",
+      checkedAt: CHECKED_AT,
+      sources: [
+        { label: "Owner-provided retailer listing screenshot (₹7,500, 30% off ₹10,690 MRP)" },
+        {
+          label: "Microtek (official) — Heavy Duty UPS 1550-vTURBO 12V 1250VA",
+          url: "https://www.microtek.in/product/power-backup-solutions/best-inverter-for-home-india/listing/heavy-duty-pure-sine-wave-1550-vturbo-1250-va12v-inverter",
+        },
+      ],
+    },
+    verificationStatus: "verified",
+    verifiedAt: CHECKED_AT,
+    verificationNote:
+      "₹7,500 is the owner's screenshot's discounted/special price, not the ₹10,690 MRP — both are kept as the range. Microtek's own site also markets this exact model under \"Heavyduty VTurbo\" branding, same product as that banner image the owner sent.",
+  },
+  {
+    brand: "Microtek",
+    category: "inverter",
+    modelName: "Energy Saver Digital UPS Model 825",
+    title: "Microtek Energy Saver Digital UPS Model 825 (12V)",
+    specs: {
+      batteryVoltage: 12,
+      inputVoltageRangeV: "100-300",
+      weightKg: 7.4,
+      dimensionsCm: "34.4 x 39 x 20.7",
+      batterySlideSelector: ["Local", "Flat", "Tubular"],
+    },
+    referencePrice: {
+      min: 4950,
+      max: 6890,
+      currency: "INR",
+      checkedAt: CHECKED_AT,
+      sources: [
+        { label: "Owner-provided Amazon listing screenshot (₹4,950, 28% off ₹6,890 MRP)" },
+        {
+          label: "Microtek (official) — Energy Saver Digital UPS Model 825 (12V) DG",
+          url: "https://www.microtek.in/product/power-backup-solutions/home-inverters/listing/energy-saver-digital-ups-model-825-12v-dg",
+        },
+      ],
     },
     verificationStatus: "pending",
     verificationNote:
-      "Specs confirmed from Livguard's own product page, but no reliable current price was found anywhere in research — do not quote a price for this one without checking a dealer first.",
+      "Model and most specs confirmed on Microtek's own site, but its warranty period isn't listed there or anywhere else found — don't quote a warranty for this one until confirmed with a dealer.",
+  },
+  {
+    brand: "Microtek",
+    category: "inverter",
+    modelName: "Luxe 1400 MTK19C1K4S",
+    title: "Microtek Luxe 1400 Pure Sine Wave Inverter",
+    specs: {
+      waveform: "Pure Sine Wave",
+      va: 1100,
+      batteryVoltage: 12,
+      warrantyMonths: 24,
+      solarCompatible: true,
+    },
+    referencePrice: {
+      min: 8039,
+      max: 12960,
+      currency: "INR",
+      checkedAt: CHECKED_AT,
+      sources: [
+        {
+          label: "Flipkart — Microtek Luxe 1400 / MTK19C1K4S",
+          url: "https://www.flipkart.com/microtek-luxe-1400-pure-sine-wave-inverter/p/itm2c232f0568d07",
+        },
+        {
+          label: "Microtek (official) — Luxe Wi-Fi 1400 12SW (pricier Wi-Fi variant, same base line)",
+          url: "https://microtek.in/product/power-backup-solutions/home-inverters/listing/luxe-wifi-1400-12sw",
+        },
+      ],
+    },
+    verificationStatus: "pending",
+    verificationNote:
+      "The owner's screenshot was a marketing banner for the whole \"Luxe\" line (800-1650VA), not one specific model/price — this entry represents it with the mid-range Luxe 1400 (1100VA), researched separately since no specific price was given. Price sources conflict by date and some may be stale; re-check before quoting. Re-verify VA and price with a current Microtek dealer before this product goes live.",
+  },
+  {
+    brand: "Microtek",
+    category: "inverter",
+    modelName: "Smart Hybrid Model 1275 MTKEC11S",
+    title: "Microtek Smart Hybrid Digital UPS Model 1275 (1125VA, 12V)",
+    specs: {
+      waveform: "Pure Sine Wave",
+      va: 1125,
+      batteryVoltage: 12,
+      solarCompatible: true,
+    },
+    referencePrice: {
+      min: 6599,
+      max: 7320,
+      currency: "INR",
+      checkedAt: CHECKED_AT,
+      sources: [
+        {
+          label: "Flipkart — Microtek MTKEC11S UPS Smart Hybrid 1275 12V",
+          url: "https://www.flipkart.com/microtek-mtkec11s-ups-smart-hybrid-1275-12v-pure-sine-wave-inverter/p/itm2eb75e2efe95b",
+        },
+        {
+          label: "Industrybuying — Microtek Smart Hybrid Digital & Sine Wave Inverter",
+          url: "https://www.industrybuying.com/microtek-FAM135135/",
+        },
+      ],
+    },
+    verificationStatus: "pending",
+    verificationNote:
+      "The owner's screenshot was a marketing banner for the whole \"Smart Hybrid\" line (725-1650VA), not one specific model/price — this entry represents it with the mid-range Model 1275 (1125VA), researched separately since no specific price was given. Model naming for this line is inconsistent across retailers (1275 vs. 1875 vs. 1075 all appear for different VA ratings) — re-verify the exact model and price with a current Microtek dealer before this product goes live.",
   },
 ];
